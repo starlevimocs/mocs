@@ -75,7 +75,9 @@ public class CameraMotion {
         float roll = BodycamConfig.ROLL.get().floatValue() * (turnRoll + strafeRoll);
 
         event.setYaw(yaw + lagYaw + shakeYaw);
-        event.setPitch(pitch + lagPitch + shakePitch);
+        // La camara sube y baja con la respiracion agitada
+        float breathing = Exertion.level * 0.5f * Mth.sin(Exertion.breathPhase());
+        event.setPitch(pitch + lagPitch + shakePitch + breathing);
         event.setRoll(event.getRoll() + roll + shakeRoll);
     }
 

@@ -5,12 +5,17 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.PostPass;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+
+import java.lang.reflect.Field;
+import java.util.List;
 
 /** Aplica el shader sobre la imagen del mundo (y la mano), antes de dibujar el HUD. */
 @Mod.EventBusSubscriber(modid = BodycamMod.ID, value = Dist.CLIENT)
@@ -53,6 +58,7 @@ public class LensFilter {
             RenderSystem.disableBlend();
             RenderSystem.disableDepthTest();
             RenderSystem.resetTextureMatrix();
+            applyExertion(chain);
             chain.process(partialTick);
         } catch (Exception e) {
             failed = true;
@@ -62,6 +68,27 @@ public class LensFilter {
         RenderSystem.enableDepthTest();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+    }
+
+    /** La imagen se distorsiona mas cuanto mas agitado esta el jugador */
+    private static void applyExertion(PostChain target) throws IllegalAccessException {
+        float e = Exertion.level;
+        float pulse = 0.5f + 0.5f * Mth.sin(Exertion.breathPhase());
+        // PostChain no expone sus pasadas: se buscan por tipo para no depender de nombres internos
+        for (Field field : PostChain.class.getDeclaredFields()) {
+            if (!List.class.isAssignableFrom(field.getType())) {
+                continue;
+            }
+            field.setAccessible(true);
+            for (Object item : (List<?>) field.get(target)) {
+                if (item instanceof PostPass pass) {
+                    pass.getEffect().safeGetUniform("Distortion").set(0.35f + 0.08f * e * pulse);
+                    pass.getEffect().safeGetUniform("Aberration").set(0.004f + 0.014f * e * pulse);
+                    pass.getEffect().safeGetUniform("Grain").set(0.09f + 0.06f * e);
+                    pass.getEffect().safeGetUniform("Vignette").set(0.55f + 0.3f * e);
+                }
+            }
+        }
     }
 
     /** Se llama al recargar recursos (F3+T) */

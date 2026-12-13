@@ -2,6 +2,7 @@
 
 Efecto de cámara corporal, solo cliente. No depende de otros mods.
 
+- Pasos, respiración al cansarse, aire al correr y ambiente. Créditos en `NOTICE.md`.
 - Tecla **B**: activar o desactivar.
 - `config/bodycam-client.toml`: temblor, inclinación, retraso y filtro.
 - Intensidad del lente, grano y viñeta: `values` en `assets/bodycam/shaders/program/bodycam.json`.

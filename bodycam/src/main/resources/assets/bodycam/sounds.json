@@ -1,0 +1,68 @@
+{
+  "step.carpet_walk": {
+    "sounds": [
+      "bodycam:step/carpet_walk_1",
+      "bodycam:step/carpet_walk_2",
+      "bodycam:step/carpet_walk_3",
+      "bodycam:step/carpet_walk_4",
+      "bodycam:step/carpet_walk_5"
+    ]
+  },
+  "step.carpet_run": {
+    "sounds": [
+      "bodycam:step/carpet_run_1",
+      "bodycam:step/carpet_run_2",
+      "bodycam:step/carpet_run_3",
+      "bodycam:step/carpet_run_4",
+      "bodycam:step/carpet_run_5",
+      "bodycam:step/carpet_run_6",
+      "bodycam:step/carpet_run_7"
+    ]
+  },
+  "step.concrete_walk": {
+    "sounds": [
+      "bodycam:step/concrete_walk_1",
+      "bodycam:step/concrete_walk_2",
+      "bodycam:step/concrete_walk_3",
+      "bodycam:step/concrete_walk_4",
+      "bodycam:step/concrete_walk_5",
+      "bodycam:step/concrete_walk_6",
+      "bodycam:step/concrete_walk_7"
+    ]
+  },
+  "step.concrete_run": {
+    "sounds": [
+      "bodycam:step/concrete_run_1",
+      "bodycam:step/concrete_run_2",
+      "bodycam:step/concrete_run_3",
+      "bodycam:step/concrete_run_4",
+      "bodycam:step/concrete_run_5",
+      "bodycam:step/concrete_run_6",
+      "bodycam:step/concrete_run_7",
+      "bodycam:step/concrete_run_8",
+      "bodycam:step/concrete_run_9",
+      "bodycam:step/concrete_run_10"
+    ]
+  },
+  "breath": {
+    "sounds": [
+      "bodycam:breath"
+    ]
+  },
+  "wind": {
+    "sounds": [
+      {
+        "name": "bodycam:wind",
+        "stream": true
+      }
+    ]
+  },
+  "ambience": {
+    "sounds": [
+      {
+        "name": "bodycam:ambience",
+        "stream": true
+      }
+    ]
+  }
+}
