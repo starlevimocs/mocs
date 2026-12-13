@@ -54,6 +54,9 @@ public class CameraMotion {
 
         float ads = TaczCompat.aimingProgress(player, partial);
         boolean free = FreeAim.canUse(camera, player);
+        if (free) {
+            free = FreeAim.updateWeapon(FreeAim.holdsWeapon(player), dt) > 0;
+        }
 
         Vec3 v = player.getDeltaMovement();
         float speed = (float) Math.min(v.horizontalDistance() / 0.15, 1.5);

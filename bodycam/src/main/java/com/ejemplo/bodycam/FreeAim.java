@@ -7,6 +7,8 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
@@ -31,7 +33,8 @@ import org.joml.Vector3f;
 @Mod.EventBusSubscriber(modid = BodycamMod.ID, value = Dist.CLIENT)
 public class FreeAim {
     private static boolean initialized, active, crosshairPushed;
-    private static float camYaw, camPitch;
+    private static float camYaw, camPitch, lastAimYaw, lastAimPitch;
+    private static float weapon;
     private static float aimYaw, aimPitch;
     private static float handYaw, handPitch, handRoll;
     private static float viewYaw, viewPitch, viewRoll;
@@ -43,9 +46,29 @@ public class FreeAim {
         return BodycamConfig.FREE_AIM.get() && !camera.isDetached() && !player.isSleeping() && !player.isSpectator();
     }
 
+    /** Armas de TACZ en la mano principal, o arco o ballesta en cualquier mano. */
+    static boolean holdsWeapon(LocalPlayer player) {
+        return TaczCompat.isGun(player.getMainHandItem()) || isBow(player.getMainHandItem()) || isBow(player.getOffhandItem());
+    }
+
+    private static boolean isBow(ItemStack stack) {
+        return stack.getItem() instanceof ProjectileWeaponItem;
+    }
+
     static void reset() {
         initialized = false;
         active = false;
+        weapon = 0;
+    }
+
+    /** Pasa de 0 a 1 al sacar un arma y vuelve a 0 al guardarla, para que la camara no salte. */
+    static float updateWeapon(boolean holding, float dt) {
+        float target = holding ? 1 : 0;
+        weapon += (target - weapon) * (1 - (float) Math.exp(-6 * dt));
+        if (!holding && weapon < 0.02f) {
+            weapon = 0;
+        }
+        return weapon;
     }
 
     /** Mueve la camara siguiendo a la punteria real, que puede moverse libre dentro de la zona. */
@@ -56,11 +79,21 @@ public class FreeAim {
         if (!initialized || Math.abs(dy) > 60 || Math.abs(dp) > 60) {
             camYaw = aimYaw;
             camPitch = aimPitch;
+            lastAimYaw = aimYaw;
+            lastAimPitch = aimPitch;
             initialized = true;
             return new float[]{camYaw, camPitch};
         }
-        // Al apuntar con la mira del arma la zona se cierra y el arma queda centrada
-        float zoneYaw = BodycamConfig.AIM_ZONE.get().floatValue() * (1 - ads);
+        // La camara acompana una parte del movimiento del arma, aun dentro de la zona
+        float follow = BodycamConfig.FOLLOW.get().floatValue();
+        float moveYaw = Mth.wrapDegrees(aimYaw - lastAimYaw);
+        float movePitch = aimPitch - lastAimPitch;
+        lastAimYaw = aimYaw;
+        lastAimPitch = aimPitch;
+        dy -= moveYaw * follow;
+        dp -= movePitch * follow;
+        // Al apuntar con la mira la zona se cierra; sin arma tambien, de a poco
+        float zoneYaw = BodycamConfig.AIM_ZONE.get().floatValue() * (1 - ads) * weapon;
         float zonePitch = zoneYaw * 0.6f;
         if (zoneYaw < 0.05f) {
             dy = dp = 0;
