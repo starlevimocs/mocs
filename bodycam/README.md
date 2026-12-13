@@ -1,0 +1,9 @@
+# Bodycam (Forge 1.20.1)
+
+Efecto de cámara corporal, solo cliente. No depende de otros mods.
+
+- Tecla **B**: activar o desactivar.
+- `config/bodycam-client.toml`: temblor, inclinación, retraso y filtro.
+- Intensidad del lente, grano y viñeta: `values` en `assets/bodycam/shaders/program/bodycam.json`.
+
+Compilar: `gradle -p bodycam build` (Java 17, Gradle 8.8).
