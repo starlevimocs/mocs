@@ -24,6 +24,8 @@ public class LensFilter {
     private static PostChain chain;
     private static int width, height;
     private static boolean failed;
+    /** Deformacion aplicada en este cuadro (0 si el filtro no corre). La usa la mira. */
+    public static float currentDistortion;
 
     @SubscribeEvent
     public static void beforeHud(RenderGuiEvent.Pre event) {
@@ -41,6 +43,7 @@ public class LensFilter {
 
     private static void apply(float partialTick) {
         Minecraft mc = Minecraft.getInstance();
+        currentDistortion = 0;
         if (!ClientKeys.enabled || !BodycamConfig.SHADER.get() || failed || mc.level == null) {
             return;
         }
@@ -62,6 +65,7 @@ public class LensFilter {
             chain.process(partialTick);
         } catch (Exception e) {
             failed = true;
+            currentDistortion = 0;
             LogUtils.getLogger().error("Bodycam: no se pudo aplicar el shader", e);
         }
         main.bindWrite(true);
@@ -74,6 +78,7 @@ public class LensFilter {
     private static void applyExertion(PostChain target) throws IllegalAccessException {
         float e = Exertion.level;
         float pulse = 0.5f + 0.5f * Mth.sin(Exertion.breathPhase());
+        currentDistortion = 0.35f + 0.08f * e * pulse;
         // PostChain no expone sus pasadas: se buscan por tipo para no depender de nombres internos
         for (Field field : PostChain.class.getDeclaredFields()) {
             if (!List.class.isAssignableFrom(field.getType())) {
@@ -82,7 +87,7 @@ public class LensFilter {
             field.setAccessible(true);
             for (Object item : (List<?>) field.get(target)) {
                 if (item instanceof PostPass pass) {
-                    pass.getEffect().safeGetUniform("Distortion").set(0.35f + 0.08f * e * pulse);
+                    pass.getEffect().safeGetUniform("Distortion").set(currentDistortion);
                     pass.getEffect().safeGetUniform("Aberration").set(0.004f + 0.014f * e * pulse);
                     pass.getEffect().safeGetUniform("Grain").set(0.09f + 0.06f * e);
                     pass.getEffect().safeGetUniform("Vignette").set(0.55f + 0.3f * e);
