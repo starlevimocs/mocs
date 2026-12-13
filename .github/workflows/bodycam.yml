@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -35,3 +35,14 @@ jobs:
           name: bodycam
           path: bodycam/build/libs/bodycam-*.jar
           if-no-files-found: error
+
+      - name: Guardar el jar en la rama
+        if: github.ref == 'refs/heads/claude/bodycam'
+        run: |
+          mkdir -p bodycam/dist
+          cp bodycam/build/libs/bodycam-*.jar bodycam/dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f bodycam/dist
+          git diff --cached --quiet || git commit -m "Bodycam: jar compilado"
+          git push
