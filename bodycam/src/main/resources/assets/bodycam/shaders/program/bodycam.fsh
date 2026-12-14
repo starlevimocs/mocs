@@ -16,6 +16,7 @@ uniform float Fog;
 uniform float Bloom;
 uniform float Sharpen;
 uniform vec2 BlurVelocity;
+uniform float Exposure;
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -87,8 +88,11 @@ void main() {
         }
     }
 
+    // Exposicion automatica: al cambiar de luz la imagen se quema o se oscurece y se ajusta
+    color *= Exposure;
+
     // Resplandor de las luces
-    color += bloomAt(uv) * Bloom;
+    color += bloomAt(uv) * Bloom * max(Exposure, 0.6);
 
     // Color de camara: menos saturado, luces comprimidas, sombras frias
     color = max(color, 0.0);

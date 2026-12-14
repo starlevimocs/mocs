@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="bodycam"
-version="1.4.0"
+version="1.5.0"
 displayName="Bodycam"
 displayTest="IGNORE_ALL_VERSION"
 description='''Efecto de camara corporal (solo cliente).'''

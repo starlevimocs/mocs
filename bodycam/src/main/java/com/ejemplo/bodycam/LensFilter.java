@@ -141,6 +141,7 @@ public class LensFilter {
             vy *= 0.05f / len;
         }
 
+        float exposure = AutoExposure.update();
         for (PostPass pass : passes) {
             var effect = pass.getEffect();
             effect.safeGetUniform("Distortion").set(currentDistortion);
@@ -152,6 +153,7 @@ public class LensFilter {
             effect.safeGetUniform("Bloom").set(BodycamConfig.BLOOM.get().floatValue());
             effect.safeGetUniform("Sharpen").set(BodycamConfig.SHARPEN.get().floatValue());
             effect.safeGetUniform("BlurVelocity").set(vx, vy);
+            effect.safeGetUniform("Exposure").set(exposure);
         }
     }
 

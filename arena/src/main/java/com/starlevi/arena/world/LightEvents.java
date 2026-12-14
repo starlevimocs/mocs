@@ -32,7 +32,7 @@ public final class LightEvents {
     private static final Random RND = new Random();
 
     /** Casillas apagadas. */
-    private static final boolean[] dark = new boolean[9];
+    private static final boolean[] dark = new boolean[10];
     public static boolean flicker = true;
     private static long tick;
     private static final PriorityQueue<long[]> scheduled = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));

@@ -25,5 +25,15 @@
     "sounds": [
       "arena:emergency_light_alarm"
     ]
+  },
+  "falling": {
+    "sounds": [
+      "arena:falling"
+    ]
+  },
+  "glitch": {
+    "sounds": [
+      "arena:glitch"
+    ]
   }
 }

@@ -15,6 +15,8 @@ public final class ArenaSounds {
     public static final RegistryObject<SoundEvent> LIGHTS_OUT = register("lights_out");
     public static final RegistryObject<SoundEvent> LIGHTS_ON = register("lights_on");
     public static final RegistryObject<SoundEvent> EMERGENCY_ALARM = register("emergency_alarm");
+    public static final RegistryObject<SoundEvent> FALLING = register("falling");
+    public static final RegistryObject<SoundEvent> GLITCH = register("glitch");
 
     private ArenaSounds() {
     }

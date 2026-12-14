@@ -19,6 +19,8 @@ public final class ArenaMap {
 
     public final long seed;
     public final Zone[] zones = new Zone[9];
+    /** Sala de espera, fuera del mapa (al norte). */
+    public final Lobby lobby = new Lobby();
     /** Puntos de aparicion en coordenadas del mapa: x, y, z. */
     public final List<int[]> spawns = new ArrayList<>();
 
@@ -36,6 +38,10 @@ public final class ArenaMap {
         for (int i = 0; i < 9; i++) {
             zones[i].build(seed * 31 + i);
         }
+        lobby.frame = Zone.Frame.NONE;
+        lobby.originX = Zone.L;
+        lobby.originZ = -Zone.L - 40;
+        lobby.build(seed);
         assignLoot();
         assignSpawns();
     }
@@ -78,6 +84,7 @@ public final class ArenaMap {
         targets.put(Zone.Frame.CORNER, new int[]{30, 22, 8, 0});
         targets.put(Zone.Frame.EDGE, new int[]{14, 26, 24, 0});
         targets.put(Zone.Frame.CENTER, new int[]{0, 0, 26, 36});
+        targets.put(Zone.Frame.NONE, new int[]{0, 0, 0, 0});
         int[] kinds = {Zone.WEAPON, Zone.MEDICAL, Zone.AMMO, Zone.WEAPON, Zone.MEDICAL, Zone.AMMO, Zone.FOOD, Zone.MEDICAL, Zone.MISC};
         for (Zone.Frame frame : Zone.Frame.values()) {
             List<Zone> group = new ArrayList<>();
@@ -131,7 +138,7 @@ public final class ArenaMap {
             int[][] targets = switch (z.frame) {
                 case CORNER -> new int[][]{{20, 64}, {64, 20}};
                 case EDGE -> new int[][]{{32, 18}, {95, 18}};
-                case CENTER -> new int[0][];
+                case CENTER, NONE -> new int[0][];
             };
             for (int[] t : targets) {
                 int[] p = z.nearestWalkable(t[0], t[1]);

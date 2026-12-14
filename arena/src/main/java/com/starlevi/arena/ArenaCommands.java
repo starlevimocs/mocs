@@ -20,6 +20,10 @@ import net.minecraftforge.event.RegisterCommandsEvent;
  * /arena spawn <n>          lleva a un punto de aparicion
  * /arena loot               vuelve a llenar todos los contenedores
  * /arena info               semilla y cantidades
+ * /arena sala               todos a la sala de espera
+ * /arena empezar            arma los duos, caida inicial y cada duo a su aparicion
+ * /arena terminar           termina la partida
+ * /duo invitar|aceptar|salir   (cualquier jugador) armar el duo
  * /arena zonas              las 9 casillas numeradas
  * /arena luces apagar|encender <0-9>   apagon o luces por casilla (0 = todas)
  * /arena luces parpadeo <true|false>   parpadeos sueltos con sonido
@@ -30,6 +34,7 @@ public final class ArenaCommands {
 
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        registerDuo(d);
         d.register(Commands.literal("arena").requires(s -> s.hasPermission(2))
                 .then(Commands.literal("generar")
                         .executes(c -> generate(c, System.currentTimeMillis()))
@@ -42,6 +47,13 @@ public final class ArenaCommands {
                 .then(Commands.literal("loot").executes(ArenaCommands::refill))
                 .then(Commands.literal("info").executes(ArenaCommands::info))
                 .then(Commands.literal("zonas").executes(ArenaCommands::zones))
+                .then(Commands.literal("sala").executes(c -> result(c, com.starlevi.arena.game.Game.gather(arena(c)), "Todos a la sala de espera.")))
+                .then(Commands.literal("empezar").executes(c -> result(c, com.starlevi.arena.game.Game.start(arena(c)), "¡Empieza la partida!")))
+                .then(Commands.literal("terminar").executes(c -> {
+                    com.starlevi.arena.game.Game.stop(c.getSource().getServer());
+                    c.getSource().sendSuccess(() -> Component.literal("Partida terminada."), true);
+                    return 1;
+                }))
                 .then(Commands.literal("luces")
                         .then(Commands.literal("apagar")
                                 .then(Commands.argument("zona", IntegerArgumentType.integer(0, 9))
@@ -115,6 +127,40 @@ public final class ArenaCommands {
         int n = ArenaBuilder.refill(level);
         c.getSource().sendSuccess(() -> Component.literal("Loot renovado en " + n + " contenedores."), true);
         return 1;
+    }
+
+    private static int result(CommandContext<CommandSourceStack> c, String error, String ok) {
+        if (error != null) {
+            c.getSource().sendFailure(Component.literal(error));
+            return 0;
+        }
+        c.getSource().sendSuccess(() -> Component.literal(ok), true);
+        return 1;
+    }
+
+    private static void registerDuo(CommandDispatcher<CommandSourceStack> d) {
+        d.register(Commands.literal("duo")
+                .executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    java.util.UUID other = com.starlevi.arena.game.Game.partner(p.getUUID());
+                    ServerPlayer mate = other == null ? null : c.getSource().getServer().getPlayerList().getPlayer(other);
+                    String text = other == null ? "No tenes compañero. Usa /duo invitar <jugador>."
+                            : "Tu compañero: " + (mate != null ? mate.getGameProfile().getName() : "(desconectado)");
+                    c.getSource().sendSuccess(() -> Component.literal(text), false);
+                    return 1;
+                })
+                .then(Commands.literal("invitar")
+                        .then(Commands.argument("jugador", net.minecraft.commands.arguments.EntityArgument.player())
+                                .executes(c -> result(c, com.starlevi.arena.game.Game.invite(c.getSource().getPlayerOrException(),
+                                        net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "jugador")), "Invitacion enviada."))))
+                .then(Commands.literal("aceptar")
+                        .executes(c -> result(c, com.starlevi.arena.game.Game.accept(c.getSource().getPlayerOrException()), "Ahora son un duo.")))
+                .then(Commands.literal("salir")
+                        .executes(c -> {
+                            com.starlevi.arena.game.Game.leave(c.getSource().getPlayerOrException());
+                            c.getSource().sendSuccess(() -> Component.literal("Dejaste el duo."), false);
+                            return 1;
+                        })));
     }
 
     private static int zones(CommandContext<CommandSourceStack> c) {

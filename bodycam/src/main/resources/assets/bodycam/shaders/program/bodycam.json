@@ -22,6 +22,7 @@
     { "name": "Fog", "type": "float", "count": 1, "values": [0.5] },
     { "name": "Bloom", "type": "float", "count": 1, "values": [0.6] },
     { "name": "Sharpen", "type": "float", "count": 1, "values": [0.35] },
-    { "name": "BlurVelocity", "type": "float", "count": 2, "values": [0.0, 0.0] }
+    { "name": "BlurVelocity", "type": "float", "count": 2, "values": [0.0, 0.0] },
+    { "name": "Exposure", "type": "float", "count": 1, "values": [1.0] }
   ]
 }

@@ -18,7 +18,7 @@ public abstract class Zone {
     public static final int Y_MIN = -8, Y_MAX = 110;
     static final int YS = Y_MAX - Y_MIN + 1;
 
-    public enum Frame { CORNER, EDGE, CENTER }
+    public enum Frame { CORNER, EDGE, CENTER, NONE }
 
     /** Aberturas entre zonas, medidas desde el lado exterior. */
     static final int[] SIDE_OPENINGS = {22, 102};
@@ -205,6 +205,10 @@ public abstract class Zone {
     // ---------------------------------------------------------------- marco
 
     public void build(long seed) {
+        buildFrame(seed);
+    }
+
+    void buildFrame(long seed) {
         rnd = new Random(seed);
         for (int x = 0; x < L; x++) {
             for (int z = 0; z < L; z++) {
@@ -244,6 +248,8 @@ public abstract class Zone {
                     list.add(new Opening(L - 1, o, 1, 0));
                 }
                 for (int o : CENTER_OPENINGS) list.add(new Opening(o, L - 1, 0, 1));
+            }
+            case NONE -> {
             }
             case CENTER -> {
                 for (int o : CENTER_OPENINGS) {

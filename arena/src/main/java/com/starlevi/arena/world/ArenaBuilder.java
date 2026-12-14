@@ -83,8 +83,8 @@ public final class ArenaBuilder {
         boolean step() {
             int work = 0;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            while (zone < 9 && work < BUDGET) {
-                Zone z = map.zones[zone];
+            while (zone < 10 && work < BUDGET) {
+                Zone z = zone < 9 ? map.zones[zone] : map.lobby;
                 int lx = column / Zone.L, lz = column % Zone.L;
                 int[] m = ArenaMap.toMap(z, lx, lz);
                 for (int y = Zone.Y_MIN; y <= clearTop; y++) {
@@ -111,12 +111,12 @@ public final class ArenaBuilder {
                     zone++;
                 }
             }
-            int percent = (zone * Zone.L * Zone.L + column) * 100 / (9 * Zone.L * Zone.L);
+            int percent = (zone * Zone.L * Zone.L + column) * 100 / (10 * Zone.L * Zone.L);
             if (percent / 10 != lastPercent / 10) {
                 lastPercent = percent;
                 report.accept(Component.literal("Construyendo la arena: " + percent + "%"));
             }
-            if (zone < 9) return false;
+            if (zone < 10) return false;
             finish();
             return true;
         }
@@ -160,6 +160,9 @@ public final class ArenaBuilder {
             }
             for (int[] s : map.spawns) data.spawns.add(ORIGIN.offset(s[0], s[1], s[2]));
             data.center = ORIGIN.offset(ArenaMap.SIZE / 2, 1, ArenaMap.SIZE / 2);
+            int[] lc = map.lobby.center();
+            int[] lm = ArenaMap.toMap(map.lobby, lc[0], lc[2]);
+            data.lobby = ORIGIN.offset(lm[0], lc[1], lm[1]);
             data.lightPos = new long[lights.size()];
             data.lightZone = new byte[lights.size()];
             data.lightLevel = new byte[lights.size()];
@@ -189,6 +192,7 @@ public final class ArenaBuilder {
     }
 
     private static int zoneIndex(Zone z) {
+        if (z.originZ < 0) return 9;
         return (z.originZ / Zone.L) * 3 + z.originX / Zone.L;
     }
 

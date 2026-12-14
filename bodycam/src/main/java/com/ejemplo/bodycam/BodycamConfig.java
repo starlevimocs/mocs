@@ -14,6 +14,7 @@ public class BodycamConfig {
     public static final ForgeConfigSpec.DoubleValue MOTION_BLUR;
     public static final ForgeConfigSpec.DoubleValue SHARPEN;
     public static final ForgeConfigSpec.BooleanValue STAMP;
+    public static final ForgeConfigSpec.BooleanValue EXPOSURE;
     public static final ForgeConfigSpec.DoubleValue STEPS;
     public static final ForgeConfigSpec.BooleanValue FREE_AIM;
     public static final ForgeConfigSpec.DoubleValue AIM_ZONE;
@@ -34,6 +35,7 @@ public class BodycamConfig {
         FOG = b.comment("Aire cargado: lo lejano se oscurece").defineInRange("niebla", 0.5, 0.0, 3.0);
         MOTION_BLUR = b.comment("Desenfoque al girar la camara").defineInRange("desenfoque", 0.6, 0.0, 2.0);
         SHARPEN = b.comment("Nitidez artificial de camara").defineInRange("nitidez", 0.35, 0.0, 1.5);
+        EXPOSURE = b.comment("Exposicion automatica al cambiar de luz").define("exposicion", true);
         STAMP = b.comment("Fecha, hora y nombre en la esquina").define("sello", true);
         FREE_AIM = b.comment("Punteria libre con armas de TACZ, arco y ballesta: el arma se mueve dentro de una zona y la camara la sigue")
                 .define("punteria_libre", true);
