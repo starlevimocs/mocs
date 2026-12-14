@@ -1,0 +1,53 @@
+name: Compilar NPCs
+
+on:
+  push:
+    branches: [main, claude/bodycam]
+    paths:
+      - 'npcs/**'
+      - 'arena/src/**'
+      - '.github/workflows/npcs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.8
+
+      - name: Compilar Arena (dependencia)
+        run: gradle -p arena build --no-daemon --console=plain
+
+      - name: Compilar NPCs
+        run: gradle -p npcs build --no-daemon --console=plain
+
+      - name: Guardar el jar como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: npcs
+          path: npcs/build/libs/npcs-*.jar
+          if-no-files-found: error
+
+      - name: Guardar el jar en la rama
+        if: github.ref == 'refs/heads/claude/bodycam'
+        run: |
+          mkdir -p npcs/dist
+          cp npcs/build/libs/npcs-*.jar npcs/dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase
+          git add -f npcs/dist
+          git diff --cached --quiet || git commit -m "NPCs: jar compilado"
+          git push

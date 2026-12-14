@@ -10,31 +10,6 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:chainmail_helmet",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:chainmail_chestplate",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:chainmail_leggings",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:chainmail_boots",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:leather_chestplate",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
           "name": "minecraft:arrow",
           "weight": 1,
           "functions": [
@@ -62,6 +37,41 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:scrap_chestplate",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:firefighter_helmet",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:firefighter_jacket",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:firefighter_pants",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:rpd_police_pants",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:rpd_police_boots",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:scrap_helmet",
+          "weight": 2
         }
       ]
     },

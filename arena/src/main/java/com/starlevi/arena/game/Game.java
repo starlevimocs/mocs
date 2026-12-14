@@ -47,6 +47,9 @@ public final class Game {
     private static final int INTRO_TICKS = 155; // caida + un poco de negro
 
     public static State state = State.IDLE;
+    /** Partida de prueba: los NPCs (etiqueta "npc") juegan en duos como cualquier jugador. */
+    public static boolean withNpcs;
+    public static final String NPC_TAG = "npc";
     private static final Map<UUID, UUID> partners = new HashMap<>();
     private static final Map<UUID, UUID> invites = new HashMap<>(); // invitado -> quien invita
     /** Duos de la partida en curso: numero de duo -> integrantes. */
@@ -194,6 +197,7 @@ public final class Game {
 
     public static void stop(MinecraftServer server) {
         state = State.IDLE;
+        withNpcs = false;
         alive.clear();
         assigned.clear();
         ServerScoreboard board = server.getScoreboard();
@@ -223,8 +227,10 @@ public final class Game {
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         if (state != State.RUNNING || !(event.getEntity() instanceof ServerPlayer p) || !alive.remove(p.getUUID())) return;
-        p.server.getPlayerList().broadcastSystemMessage(Component.literal(p.getGameProfile().getName() + " fue eliminado. Quedan "
-                + aliveDuos().size() + " duos.").withStyle(ChatFormatting.RED), false);
+        // Solo lo ven los que ya no juegan: a los que siguen vivos no les dice si murio un jugador o un NPC
+        Component msg = Component.literal(p.getGameProfile().getName() + " fue eliminado. Quedan "
+                + aliveDuos().size() + " duos.").withStyle(ChatFormatting.RED);
+        for (ServerPlayer o : p.server.getPlayerList().getPlayers()) if (!alive.contains(o.getUUID())) o.sendSystemMessage(msg);
         checkWinner(p.server);
     }
 
@@ -243,7 +249,8 @@ public final class Game {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if ((state == State.RUNNING || state == State.INTRO) && event.getEntity() instanceof ServerPlayer p && !alive.contains(p.getUUID())) {
+        if ((state == State.RUNNING || state == State.INTRO) && event.getEntity() instanceof ServerPlayer p && !alive.contains(p.getUUID())
+                && !p.getTags().contains(NPC_TAG)) {
             spectate(p);
         }
     }
@@ -284,7 +291,18 @@ public final class Game {
 
     // ---------------------------------------------------------------- utilidades
 
+    /** Sigue vivo en la partida en curso. */
+    public static boolean isAlive(UUID id) {
+        return alive.contains(id);
+    }
+
+    /** Jugo (o juega) la partida en curso. */
+    public static boolean isAssigned(UUID id) {
+        return assigned.containsKey(id);
+    }
+
     private static boolean participates(ServerPlayer p) {
+        if (p.getTags().contains(NPC_TAG) && !withNpcs) return false;
         return !p.isCreative() && !p.isSpectator() || (state == State.LOBBY && p.isSpectator());
     }
 
