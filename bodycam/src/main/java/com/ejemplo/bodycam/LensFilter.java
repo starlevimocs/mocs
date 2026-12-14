@@ -34,6 +34,7 @@ public class LensFilter {
     private static boolean failed;
     /** Deformacion aplicada en este cuadro (0 si el filtro no corre). La usa la mira. */
     public static float currentDistortion;
+    private static float underwater;
 
     private static boolean shouldRun() {
         Minecraft mc = Minecraft.getInstance();
@@ -142,6 +143,9 @@ public class LensFilter {
         }
 
         float exposure = AutoExposure.update();
+        boolean wet = BodycamConfig.WATER.get()
+                && mc.gameRenderer.getMainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.WATER;
+        underwater += ((wet ? 1f : 0f) - underwater) * 0.15f;
         for (PostPass pass : passes) {
             var effect = pass.getEffect();
             effect.safeGetUniform("Distortion").set(currentDistortion);
@@ -154,6 +158,10 @@ public class LensFilter {
             effect.safeGetUniform("Sharpen").set(BodycamConfig.SHARPEN.get().floatValue());
             effect.safeGetUniform("BlurVelocity").set(vx, vy);
             effect.safeGetUniform("Exposure").set(exposure);
+            effect.safeGetUniform("Ao").set(BodycamConfig.AO.get().floatValue());
+            effect.safeGetUniform("Lines").set(BodycamConfig.LINES.get().floatValue());
+            effect.safeGetUniform("Underwater").set(underwater);
+            effect.safeGetUniform("TanHalfFov").set(tanHalf);
         }
     }
 

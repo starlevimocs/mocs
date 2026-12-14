@@ -25,6 +25,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
  * /arena terminar           termina la partida
  * /duo invitar|aceptar|salir   (cualquier jugador) armar el duo
  * /arena zonas              las 9 casillas numeradas
+ * /arena apagon | encender  apaga o prende todas las luces de todas las salas
  * /arena luces apagar|encender <0-9>   apagon o luces por casilla (0 = todas)
  * /arena luces parpadeo <true|false>   parpadeos sueltos con sonido
  */
@@ -54,6 +55,8 @@ public final class ArenaCommands {
                     c.getSource().sendSuccess(() -> Component.literal("Partida terminada."), true);
                     return 1;
                 }))
+                .then(Commands.literal("apagon").executes(c -> lights(c, 0, false)))
+                .then(Commands.literal("encender").executes(c -> lights(c, 0, true)))
                 .then(Commands.literal("luces")
                         .then(Commands.literal("apagar")
                                 .then(Commands.argument("zona", IntegerArgumentType.integer(0, 9))

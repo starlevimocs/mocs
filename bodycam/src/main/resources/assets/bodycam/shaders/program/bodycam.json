@@ -1,28 +1,185 @@
 {
-  "blend": { "func": "add", "srcrgb": "one", "dstrgb": "zero" },
+  "blend": {
+    "func": "add",
+    "srcrgb": "one",
+    "dstrgb": "zero"
+  },
   "vertex": "bodycam:bodycam",
   "fragment": "bodycam:bodycam",
-  "attributes": ["Position"],
+  "attributes": [
+    "Position"
+  ],
   "samplers": [
-    { "name": "DiffuseSampler" },
-    { "name": "BloomSampler" },
-    { "name": "WorldDepthSampler" },
-    { "name": "HandDepthSampler" }
+    {
+      "name": "DiffuseSampler"
+    },
+    {
+      "name": "BloomSampler"
+    },
+    {
+      "name": "WorldDepthSampler"
+    },
+    {
+      "name": "HandDepthSampler"
+    },
+    {
+      "name": "AoSampler"
+    }
   ],
   "uniforms": [
-    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
-    { "name": "InSize", "type": "float", "count": 2, "values": [1.0, 1.0] },
-    { "name": "OutSize", "type": "float", "count": 2, "values": [1.0, 1.0] },
-    { "name": "Time", "type": "float", "count": 1, "values": [0.0] },
-    { "name": "Distortion", "type": "float", "count": 1, "values": [0.35] },
-    { "name": "Aberration", "type": "float", "count": 1, "values": [0.004] },
-    { "name": "Grain", "type": "float", "count": 1, "values": [0.07] },
-    { "name": "Vignette", "type": "float", "count": 1, "values": [0.55] },
-    { "name": "Far", "type": "float", "count": 1, "values": [256.0] },
-    { "name": "Fog", "type": "float", "count": 1, "values": [0.5] },
-    { "name": "Bloom", "type": "float", "count": 1, "values": [0.6] },
-    { "name": "Sharpen", "type": "float", "count": 1, "values": [0.35] },
-    { "name": "BlurVelocity", "type": "float", "count": 2, "values": [0.0, 0.0] },
-    { "name": "Exposure", "type": "float", "count": 1, "values": [1.0] }
+    {
+      "name": "ProjMat",
+      "type": "matrix4x4",
+      "count": 16,
+      "values": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "InSize",
+      "type": "float",
+      "count": 2,
+      "values": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "OutSize",
+      "type": "float",
+      "count": 2,
+      "values": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Time",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "name": "Distortion",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.35
+      ]
+    },
+    {
+      "name": "Aberration",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.004
+      ]
+    },
+    {
+      "name": "Grain",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.07
+      ]
+    },
+    {
+      "name": "Vignette",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.55
+      ]
+    },
+    {
+      "name": "Far",
+      "type": "float",
+      "count": 1,
+      "values": [
+        256.0
+      ]
+    },
+    {
+      "name": "Fog",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.5
+      ]
+    },
+    {
+      "name": "Bloom",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.6
+      ]
+    },
+    {
+      "name": "Sharpen",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.35
+      ]
+    },
+    {
+      "name": "BlurVelocity",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "Exposure",
+      "type": "float",
+      "count": 1,
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "name": "Ao",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.8
+      ]
+    },
+    {
+      "name": "Lines",
+      "type": "float",
+      "count": 1,
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "name": "Underwater",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0.0
+      ]
+    }
   ]
 }

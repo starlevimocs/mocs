@@ -212,6 +212,7 @@ public final class Game {
             if (p == null || spawn == null) continue;
             p.setGameMode(GameType.ADVENTURE);
             p.teleportTo(arena, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, p.getRandom().nextFloat() * 360, 0);
+            giveFlashlight(p);
             title(p, Component.literal(zoneName(spawn)).withStyle(ChatFormatting.WHITE), Component.literal("Que sobreviva un solo duo").withStyle(ChatFormatting.GRAY));
         }
         state = State.RUNNING;
@@ -296,6 +297,16 @@ public final class Game {
         p.setExperienceLevels(0);
         p.setExperiencePoints(0);
         p.clearFire();
+    }
+
+    /** Todos arrancan con la misma linterna de Survivor Arsenal, con la bateria llena. */
+    private static void giveFlashlight(ServerPlayer p) {
+        net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+                new net.minecraft.resources.ResourceLocation("sa_combat", "flashlight"));
+        if (item == null || item == net.minecraft.world.item.Items.AIR) return;
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(item);
+        stack.getOrCreateTag().putInt("FlashlightBattery", 24000);
+        p.getInventory().add(stack);
     }
 
     private static void title(ServerPlayer p, Component title, Component subtitle) {
