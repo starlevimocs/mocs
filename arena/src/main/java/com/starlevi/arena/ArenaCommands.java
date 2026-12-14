@@ -17,7 +17,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 /**
  * /arena generar [semilla]  construye la arena (borra la anterior)
  * /arena ir                 lleva al centro
- * /arena spawn <1-16>       lleva a un punto de aparicion
+ * /arena spawn <n>          lleva a un punto de aparicion
  * /arena loot               vuelve a llenar todos los contenedores
  * /arena info               semilla y cantidades
  */
@@ -34,7 +34,7 @@ public final class ArenaCommands {
                                 .executes(c -> generate(c, LongArgumentType.getLong(c, "semilla")))))
                 .then(Commands.literal("ir").executes(ArenaCommands::goCenter))
                 .then(Commands.literal("spawn")
-                        .then(Commands.argument("numero", IntegerArgumentType.integer(1, 16))
+                        .then(Commands.argument("numero", IntegerArgumentType.integer(1, 32))
                                 .executes(c -> goSpawn(c, IntegerArgumentType.getInteger(c, "numero")))))
                 .then(Commands.literal("loot").executes(ArenaCommands::refill))
                 .then(Commands.literal("info").executes(ArenaCommands::info)));
@@ -52,12 +52,12 @@ public final class ArenaCommands {
     private static int generate(CommandContext<CommandSourceStack> c, long seed) {
         ServerLevel level = arena(c);
         if (level == null) return 0;
-        c.getSource().sendSuccess(() -> Component.literal("Generando la arena (semilla " + seed + ")..."), true);
-        long start = System.currentTimeMillis();
-        int chests = ArenaBuilder.build(level, seed);
-        long ms = System.currentTimeMillis() - start;
-        c.getSource().sendSuccess(() -> Component.literal(
-                "Arena lista en " + ms / 1000.0 + " s: " + chests + " contenedores. Usa /arena ir para entrar."), true);
+        if (ArenaBuilder.busy()) {
+            c.getSource().sendFailure(Component.literal("Ya se esta construyendo la arena."));
+            return 0;
+        }
+        CommandSourceStack source = c.getSource();
+        ArenaBuilder.start(level, seed, msg -> source.sendSuccess(() -> msg, true));
         return 1;
     }
 

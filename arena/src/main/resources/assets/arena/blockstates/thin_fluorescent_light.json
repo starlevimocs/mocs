@@ -1,0 +1,201 @@
+{
+ "variants": {
+  "face=ceiling,facing=east": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 180,
+   "y": 270
+  },
+  "face=ceiling,facing=north": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 180,
+   "y": 180
+  },
+  "face=ceiling,facing=south": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 180
+  },
+  "face=ceiling,facing=west": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 180,
+   "y": 90
+  },
+  "face=floor,facing=east": {
+   "model": "arena:block/thin_fluorescent_light",
+   "y": 90
+  },
+  "face=floor,facing=north": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "face=floor,facing=south": {
+   "model": "arena:block/thin_fluorescent_light",
+   "y": 180
+  },
+  "face=floor,facing=west": {
+   "model": "arena:block/thin_fluorescent_light",
+   "y": 270
+  },
+  "face=wall,facing=east": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 90,
+   "y": 90
+  },
+  "face=wall,facing=north": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 90
+  },
+  "face=wall,facing=south": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 90,
+   "y": 180
+  },
+  "face=wall,facing=west": {
+   "model": "arena:block/thin_fluorescent_light",
+   "x": 90,
+   "y": 270
+  },
+  "blackout=true,copy=false,face=floor,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=wall,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=ceiling,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=wall,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=floor,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=ceiling,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=floor,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=wall,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=wall,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=floor,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=floor,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=ceiling,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=floor,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=ceiling,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=ceiling,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=ceiling,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=floor,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=floor,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=floor,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=floor,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=wall,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=wall,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=wall,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=ceiling,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=wall,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=wall,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=wall,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=wall,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=floor,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=ceiling,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=ceiling,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=wall,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=ceiling,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=wall,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=floor,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=ceiling,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=floor,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=floor,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=wall,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=ceiling,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=ceiling,facing=down,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=floor,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=ceiling,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=true,face=floor,facing=up,on=false": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=false,copy=false,face=ceiling,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=ceiling,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=true,face=wall,facing=down,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  },
+  "blackout=true,copy=false,face=wall,facing=up,on=true": {
+   "model": "arena:block/thin_fluorescent_light"
+  }
+ }
+}

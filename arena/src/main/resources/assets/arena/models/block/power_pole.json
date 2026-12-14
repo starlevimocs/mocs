@@ -1,0 +1,91 @@
+{
+ "credit": "Made with Blockbench",
+ "texture_size": [
+  6,
+  16
+ ],
+ "textures": {
+  "2": "arena:block/power_pole_texture",
+  "particle": "arena:block/power_pole_texture"
+ },
+ "elements": [
+  {
+   "from": [
+    5,
+    0,
+    5
+   ],
+   "to": [
+    11,
+    16,
+    11
+   ],
+   "rotation": {
+    "angle": 0,
+    "axis": "y",
+    "origin": [
+     7,
+     0,
+     7
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#2"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#2"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#2"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#2"
+    },
+    "up": {
+     "uv": [
+      32,
+      22,
+      16,
+      16
+     ],
+     "texture": "#2"
+    },
+    "down": {
+     "uv": [
+      48,
+      16,
+      32,
+      22
+     ],
+     "texture": "#2"
+    }
+   }
+  }
+ ],
+ "render_type": "minecraft:cutout"
+}

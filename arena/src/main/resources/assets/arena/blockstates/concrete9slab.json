@@ -1,0 +1,13 @@
+{
+ "variants": {
+  "type=bottom": {
+   "model": "arena:block/concrete9slab"
+  },
+  "type=double": {
+   "model": "arena:block/concrete9"
+  },
+  "type=top": {
+   "model": "arena:block/concrete9slab_top"
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "bottom_wall=true": {
+   "model": "arena:block/wallpaper_bottom_block_2"
+  },
+  "bottom_wall=false": {
+   "model": "arena:block/wall_block_2"
+  }
+ }
+}

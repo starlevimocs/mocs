@@ -19,6 +19,8 @@ public class ArenaData extends SavedData {
 
     public long seed;
     public boolean generated;
+    /** Altura mas alta usada, para borrar todo al regenerar. */
+    public int top = -8;
     public final List<Chest> chests = new ArrayList<>();
     public final List<BlockPos> spawns = new ArrayList<>();
     public BlockPos center = BlockPos.ZERO;
@@ -31,6 +33,7 @@ public class ArenaData extends SavedData {
         ArenaData data = new ArenaData();
         data.seed = tag.getLong("seed");
         data.generated = tag.getBoolean("generated");
+        data.top = tag.contains("top") ? tag.getInt("top") : 96;
         data.center = NbtUtils.readBlockPos(tag.getCompound("center"));
         for (Tag t : tag.getList("chests", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
@@ -46,6 +49,7 @@ public class ArenaData extends SavedData {
     public CompoundTag save(CompoundTag tag) {
         tag.putLong("seed", seed);
         tag.putBoolean("generated", generated);
+        tag.putInt("top", top);
         tag.put("center", NbtUtils.writeBlockPos(center));
         ListTag list = new ListTag();
         for (Chest chest : chests) {

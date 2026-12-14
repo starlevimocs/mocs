@@ -1,87 +1,175 @@
 package com.starlevi.arena.world;
 
-import com.starlevi.arena.plan.Layout;
-import com.starlevi.arena.plan.Piece;
-import com.starlevi.arena.plan.Placement;
+import com.starlevi.arena.plan.ArenaMap;
+import com.starlevi.arena.plan.Template;
+import com.starlevi.arena.plan.Zone;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
+import java.util.function.Consumer;
 
-/** Coloca el plano en la dimension de la arena. */
+/** Construye el mapa por etapas, unas columnas por tick, para no trabar el servidor. */
+@Mod.EventBusSubscriber(modid = "arena")
 public final class ArenaBuilder {
     public static final ResourceKey<Level> DIMENSION =
             ResourceKey.create(Registries.DIMENSION, new ResourceLocation("arena", "arena"));
-    /** Esquina noroeste del piso: asi el centro de la arena queda en x = 0, z = 0. */
-    public static final BlockPos ORIGIN = new BlockPos(-(Layout.SIZE / 2), 64, -(Layout.SIZE / 2));
+    /** Esquina noroeste del mapa: el centro queda en x = 0, z = 0. */
+    public static final BlockPos ORIGIN = new BlockPos(-ArenaMap.SIZE / 2, 64, -ArenaMap.SIZE / 2);
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    private static final int BUDGET = 120_000;
+
+    private static Job job;
 
     private ArenaBuilder() {
     }
 
-    public static int build(ServerLevel level, long seed) {
-        Layout layout = new Layout(seed);
-        ArenaData data = ArenaData.get(level);
-        clear(level);
-        data.chests.clear();
-        data.spawns.clear();
-        Random rnd = new Random(seed ^ 0x5DEECE66DL);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    public static boolean busy() {
+        return job != null;
+    }
 
-        // Estructura: piso, techo, paredes y puertas
-        for (int x = 0; x < Layout.SIZE; x++) {
-            for (int z = 0; z < Layout.SIZE; z++) {
-                int theme = Layout.themeAt(x, z);
-                set(level, pos, x, 0, z, Palette.floor(theme, rnd.nextFloat() < 0.18f));
-                set(level, pos, x, Layout.HEIGHT + 1, z, Palette.ceiling(theme, rnd.nextFloat() < 0.08f));
-                int tile = layout.tiles[x][z];
-                if (tile == Layout.WALL) {
-                    for (int y = 1; y <= Layout.HEIGHT; y++) {
-                        set(level, pos, x, y, z, Palette.wall(theme, rnd.nextFloat() < 0.15f));
+    public static void start(ServerLevel level, long seed, Consumer<Component> report) {
+        report.accept(Component.literal("Planificando el mapa (semilla " + seed + ")..."));
+        ArenaMap map = new ArenaMap(seed);
+        job = new Job(level, map, report);
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || job == null) return;
+        try {
+            if (job.step()) job = null;
+        } catch (RuntimeException e) {
+            job.report.accept(Component.literal("Error construyendo la arena: " + e));
+            job = null;
+            throw e;
+        }
+    }
+
+    private static final class Job {
+        final ServerLevel level;
+        final ArenaMap map;
+        final Consumer<Component> report;
+        final ArenaData data;
+        final int clearTop;
+        final Map<String, BlockState> states = new HashMap<>();
+        int zone, column, lastPercent = -1;
+
+        Job(ServerLevel level, ArenaMap map, Consumer<Component> report) {
+            this.level = level;
+            this.map = map;
+            this.report = report;
+            this.data = ArenaData.get(level);
+            this.clearTop = Math.max(Zone.Y_MAX, data.top);
+        }
+
+        /** Devuelve true al terminar. */
+        boolean step() {
+            int work = 0;
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            while (zone < 9 && work < BUDGET) {
+                Zone z = map.zones[zone];
+                int lx = column / Zone.L, lz = column % Zone.L;
+                int[] m = ArenaMap.toMap(z, lx, lz);
+                for (int y = Zone.Y_MIN; y <= clearTop; y++) {
+                    BlockState want = y <= Zone.Y_MAX ? state(z, lx, y, lz) : null;
+                    pos.set(ORIGIN.getX() + m[0], ORIGIN.getY() + y, ORIGIN.getZ() + m[1]);
+                    BlockState have = level.getBlockState(pos);
+                    if (want == null) {
+                        if (!have.isAir()) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), FLAGS);
+                    } else if (have != want) {
+                        level.setBlock(pos, want, FLAGS);
                     }
-                } else if (tile == Layout.DOOR_X || tile == Layout.DOOR_Z) {
-                    placeDoor(level, pos, x, z, theme, tile == Layout.DOOR_X ? Direction.EAST : Direction.SOUTH, rnd.nextBoolean());
-                    for (int y = 3; y <= Layout.HEIGHT; y++) {
-                        set(level, pos, x, y, z, Palette.wall(theme, false));
+                    work++;
+                }
+                column++;
+                if (column >= Zone.L * Zone.L) {
+                    column = 0;
+                    zone++;
+                }
+            }
+            int percent = (zone * Zone.L * Zone.L + column) * 100 / (9 * Zone.L * Zone.L);
+            if (percent / 10 != lastPercent / 10) {
+                lastPercent = percent;
+                report.accept(Component.literal("Construyendo la arena: " + percent + "%"));
+            }
+            if (zone < 9) return false;
+            finish();
+            return true;
+        }
+
+        private BlockState state(Zone z, int x, int y, int lz) {
+            String spec = z.get(x, y, lz);
+            if (spec == null) return null;
+            int facing = z.facing(x, y, lz);
+            String key = spec + '#' + z.rotation + '#' + facing;
+            return states.computeIfAbsent(key, k -> {
+                BlockState s = Palette.parse(Template.rotate(spec, z.rotation));
+                if (facing >= 0) s = Palette.with(s, "facing", Palette.direction(facing + z.rotation).getSerializedName());
+                if (s.isAir() && !spec.startsWith("minecraft:air")) {
+                    // bloque de un mod que no esta instalado: se deja aire
+                    return null;
+                }
+                return s.isAir() ? null : s;
+            });
+        }
+
+        private void finish() {
+            data.chests.clear();
+            data.spawns.clear();
+            Random rnd = new Random(map.seed ^ 0x5DEECE66DL);
+            int placed = 0;
+            for (Zone z : map.zones) {
+                for (Zone.Chest c : z.chests) {
+                    int[] m = ArenaMap.toMap(z, c.x(), c.z());
+                    BlockPos at = ORIGIN.offset(m[0], c.y(), m[1]);
+                    BlockState s = Palette.parse(c.spec());
+                    if (s.isAir()) continue;
+                    s = Palette.with(s, "facing", Palette.direction(c.facing() + z.rotation).getSerializedName());
+                    s = Palette.with(Palette.with(s, "empty", "false"), "open", "false");
+                    level.setBlock(at, s, FLAGS);
+                    ResourceLocation table = new ResourceLocation("arena", kindName(c.kind()) + "_" + ArenaMap.TIER_NAMES[c.tier()]);
+                    if (fill(level, at, table, rnd.nextLong())) {
+                        data.chests.add(new ArenaData.Chest(at, table));
+                        placed++;
                     }
                 }
             }
+            for (int[] s : map.spawns) data.spawns.add(ORIGIN.offset(s[0], s[1], s[2]));
+            data.center = ORIGIN.offset(ArenaMap.SIZE / 2, 1, ArenaMap.SIZE / 2);
+            data.seed = map.seed;
+            data.generated = true;
+            data.top = Zone.Y_MAX;
+            data.setDirty();
+            int total = placed;
+            report.accept(Component.literal("Arena lista: " + total + " contenedores y " + data.spawns.size()
+                    + " apariciones. Usa /arena ir o /arena spawn <n>."));
         }
+    }
 
-        // Muebles, cobertura, luces y detalles
-        for (Placement p : layout.placements) {
-            BlockState state = Palette.piece(p);
-            if (state == null) {
-                continue;
-            }
-            set(level, pos, p.x(), p.y(), p.z(), state);
-            if (p.piece() == Piece.CONTAINER) {
-                ResourceLocation table = Palette.lootTable(p.variant(), p.tier());
-                BlockPos at = pos.immutable();
-                fill(level, at, table, rnd.nextLong());
-                data.chests.add(new ArenaData.Chest(at, table));
-            }
-        }
-
-        for (int[] s : layout.spawns) {
-            data.spawns.add(ORIGIN.offset(s[0], 1, s[1]));
-        }
-        data.center = ORIGIN.offset(Layout.SIZE / 2, 1, Layout.SIZE / 2);
-        data.seed = seed;
-        data.generated = true;
-        data.setDirty();
-        return data.chests.size();
+    private static String kindName(int kind) {
+        return switch (kind) {
+            case Zone.WEAPON -> "arma";
+            case Zone.AMMO -> "municion";
+            case Zone.MEDICAL -> "medico";
+            case Zone.FOOD -> "comida";
+            default -> "varios";
+        };
     }
 
     /** Vacia los contenedores y les asigna loot nuevo. */
@@ -90,54 +178,19 @@ public final class ArenaBuilder {
         Random rnd = new Random();
         int done = 0;
         for (ArenaData.Chest chest : data.chests) {
-            if (fill(level, chest.pos(), chest.table(), rnd.nextLong())) {
-                done++;
-            }
+            if (fill(level, chest.pos(), chest.table(), rnd.nextLong())) done++;
         }
         return done;
     }
 
     private static boolean fill(ServerLevel level, BlockPos pos, ResourceLocation table, long seed) {
         BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof Container container) {
-            container.clearContent();
-        }
+        if (be instanceof Container container) container.clearContent();
         if (be instanceof RandomizableContainerBlockEntity randomizable) {
-            // El loot se genera al abrirlo por primera vez
             randomizable.setLootTable(table, seed);
             randomizable.setChanged();
             return true;
         }
         return false;
-    }
-
-    private static void placeDoor(ServerLevel level, BlockPos.MutableBlockPos pos, int x, int z, int theme,
-                                  Direction facing, boolean hinge) {
-        BlockState door = Palette.door(theme);
-        door = Palette.with(door, "facing", facing.getSerializedName());
-        door = Palette.with(door, "hinge", hinge ? "left" : "right");
-        door = Palette.with(door, "open", "false");
-        set(level, pos, x, 1, z, Palette.with(door, "half", "lower"));
-        set(level, pos, x, 2, z, Palette.with(door, "half", "upper"));
-    }
-
-    private static void clear(ServerLevel level) {
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        BlockState air = Blocks.AIR.defaultBlockState();
-        for (int x = -1; x <= Layout.SIZE; x++) {
-            for (int z = -1; z <= Layout.SIZE; z++) {
-                for (int y = -1; y <= Layout.HEIGHT + 2; y++) {
-                    pos.set(ORIGIN.getX() + x, ORIGIN.getY() + y, ORIGIN.getZ() + z);
-                    if (!level.getBlockState(pos).isAir()) {
-                        level.setBlock(pos, air, FLAGS);
-                    }
-                }
-            }
-        }
-    }
-
-    private static void set(ServerLevel level, BlockPos.MutableBlockPos pos, int x, int y, int z, BlockState state) {
-        pos.set(ORIGIN.getX() + x, ORIGIN.getY() + y, ORIGIN.getZ() + z);
-        level.setBlock(pos, state, FLAGS);
     }
 }

@@ -1,0 +1,8 @@
+{
+ "parent": "arena:block/arrow1",
+ "textures": {
+  "0": "arena:block/arrow3",
+  "particle": "arena:block/arrow3"
+ },
+ "render_type": "minecraft:cutout"
+}

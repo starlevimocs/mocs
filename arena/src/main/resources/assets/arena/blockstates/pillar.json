@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "arena:block/pillar"
+  },
+  "facing=south": {
+   "model": "arena:block/pillar",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "arena:block/pillar",
+   "y": 270
+  },
+  "facing=east": {
+   "model": "arena:block/pillar",
+   "y": 90
+  }
+ }
+}

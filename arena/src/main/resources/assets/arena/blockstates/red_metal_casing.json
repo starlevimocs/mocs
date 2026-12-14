@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "arena:block/red_metal_casing"
+  },
+  "facing=south": {
+   "model": "arena:block/red_metal_casing",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "arena:block/red_metal_casing",
+   "y": 270
+  },
+  "facing=east": {
+   "model": "arena:block/red_metal_casing",
+   "y": 90
+  }
+ }
+}

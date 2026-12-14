@@ -1,0 +1,8 @@
+{
+ "parent": "arena:block/wall_text_1",
+ "textures": {
+  "3": "arena:block/2text",
+  "particle": "arena:block/2text"
+ },
+ "render_type": "minecraft:cutout"
+}

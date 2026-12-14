@@ -1,0 +1,7 @@
+{
+ "parent": "minecraft:block/cube_all",
+ "textures": {
+  "all": "arena:block/red_dirt"
+ },
+ "render_type": "minecraft:cutout"
+}

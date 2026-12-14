@@ -1,19 +1,22 @@
 # Arena (Forge 1.20.1)
 
-Arena interior para los Hunger Games de dúos. Va en el servidor (en un solo jugador, en tu instancia); los jugadores no lo necesitan.
+Arena de los Hunger Games de dúos: un mapa de 384 x 384 con 8 niveles de los backrooms alrededor de un gran vestíbulo central, todos conectados.
+Lo tienen que tener **el servidor y todos los jugadores** (trae los bloques de Found Footage).
+
+| | | |
+|---|---|---|
+| Campo de pasto | Nivel 0 | Nivel 2 (Pipe Dreams) |
+| Nivel 1 (Zona Habitable) | Gran vestíbulo | Nivel 324 (estación) |
+| Depósito militar | Poolrooms | Hospital |
 
 ## Comandos (operador)
-- `/arena generar [semilla]`: construye la arena en su propia dimensión y borra la anterior. La misma semilla da siempre el mismo edificio.
-- `/arena ir`: te lleva al centro.
-- `/arena spawn <1-16>`: te lleva a un punto de aparición.
-- `/arena loot`: vacía y vuelve a llenar todos los contenedores.
-- `/arena info`: semilla y cantidades.
+- `/arena generar [semilla]`: construye el mapa en su propia dimensión (tarda unos segundos, avisa el progreso). La misma semilla da el mismo mapa.
+- `/arena ir`: al centro. `/arena spawn <1-16>`: a una aparición.
+- `/arena loot`: vuelve a llenar todos los contenedores. `/arena info`.
 
-## Cómo es
-- 129 x 129 bloques, 8 x 8 celdas de 16 bloques, un piso.
-- Simetría de rotación: los cuatro cuartos tienen la misma forma, cobertura y loot, girados. Cada uno con otra temática: oficinas, hospital, depósito militar y estacionamiento. El centro es una sala grande con loot de élite.
-- 16 puntos de aparición repartidos por el borde.
-- Loot por anillos: bajo en el borde, medio, alto y élite en el centro. Cada arma de TACZ viene cargada y con munición de su calibre.
-- Dimensión sin luz natural: solo iluminan las lámparas. Algunas salas están en penumbra u oscuras, igual en los cuatro cuartos.
+## Justicia
+- 2 apariciones por nivel exterior (16).
+- Las zonas del mismo tipo (esquinas y bordes) tienen la misma cantidad de contenedores de cada nivel de loot y la misma mezcla de tipos.
+- Loot por distancia al centro: bajo, medio, alto y élite. Muchas vendas de Visceral.
 
-Para ver el plano sin abrir el juego: `tools/Preview.java`.
+Vista previa sin abrir el juego: `tools/Preview.java`. Créditos en `NOTICE.md`.

@@ -1,0 +1,31 @@
+{
+ "variants": {
+  "facing=east": {
+   "model": "arena:block/big_pipe",
+   "x": 180,
+   "y": 270
+  },
+  "facing=north": {
+   "model": "arena:block/big_pipe",
+   "x": 180,
+   "y": 180
+  },
+  "facing=south": {
+   "model": "arena:block/big_pipe",
+   "x": 180
+  },
+  "facing=west": {
+   "model": "arena:block/big_pipe",
+   "x": 180,
+   "y": 90
+  },
+  "facing=up": {
+   "model": "arena:block/big_pipe",
+   "x": 270
+  },
+  "facing=down": {
+   "model": "arena:block/big_pipe",
+   "x": 270
+  }
+ }
+}

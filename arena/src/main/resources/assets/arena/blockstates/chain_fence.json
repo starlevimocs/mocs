@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "arena:block/chain_fence"
+  },
+  "facing=south": {
+   "model": "arena:block/chain_fence",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "arena:block/chain_fence",
+   "y": 270
+  },
+  "facing=east": {
+   "model": "arena:block/chain_fence",
+   "y": 90
+  }
+ }
+}

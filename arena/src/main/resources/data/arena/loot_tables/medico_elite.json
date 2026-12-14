@@ -2,6 +2,26 @@
   "type": "minecraft:chest",
   "pools": [
     {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "visceral:bandage",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "rolls": {
         "type": "minecraft:uniform",
         "min": 1,
@@ -10,30 +30,23 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:potion",
+          "name": "visceral:bandage",
           "weight": 6,
           "functions": [
             {
-              "function": "minecraft:set_nbt",
-              "tag": "{Potion:\"minecraft:healing\"}"
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "minecraft:potion",
-          "weight": 3,
-          "functions": [
-            {
-              "function": "minecraft:set_nbt",
-              "tag": "{Potion:\"minecraft:regeneration\"}"
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:splash_potion",
-          "weight": 3,
+          "weight": 2,
           "functions": [
             {
               "function": "minecraft:set_nbt",
@@ -44,7 +57,32 @@
         {
           "type": "minecraft:item",
           "name": "minecraft:golden_apple",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "visceral:syringe_coagulant",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "visceral:syringe_painkiller",
           "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "visceral:syringe_adrenaline",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "visceral:syringe_mending",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "visceral:syringe_life",
+          "weight": 1
         },
         {
           "type": "minecraft:item",
@@ -56,11 +94,6 @@
               "tag": "{Potion:\"minecraft:strong_healing\"}"
             }
           ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:totem_of_undying",
-          "weight": 1
         }
       ]
     }

@@ -1,0 +1,9 @@
+{
+ "parent": "minecraft:block/slab",
+ "textures": {
+  "bottom": "arena:block/concrete9",
+  "side": "arena:block/concrete9",
+  "top": "arena:block/concrete9"
+ },
+ "render_type": "minecraft:cutout"
+}

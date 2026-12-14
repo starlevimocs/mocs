@@ -1,0 +1,446 @@
+[
+ {
+  "name": "void_block",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "wall_block",
+  "cls": "WallBlock",
+  "copy": "OAK_PLANKS",
+  "full": true
+ },
+ {
+  "name": "wall_block_2",
+  "cls": "WallBlock",
+  "copy": "OAK_PLANKS",
+  "full": true
+ },
+ {
+  "name": "carpet_block",
+  "cls": "CarpetBlock",
+  "copy": "WHITE_WOOL",
+  "full": true
+ },
+ {
+  "name": "ceiling_tile",
+  "cls": "Block",
+  "copy": "OAK_PLANKS",
+  "full": true
+ },
+ {
+  "name": "ghost_ceiling_tile",
+  "cls": "Block",
+  "copy": "OAK_PLANKS",
+  "full": true
+ },
+ {
+  "name": "fluorescent_light",
+  "cls": "FluorescentLightBlock",
+  "copy": "GLASS",
+  "full": true
+ },
+ {
+  "name": "arrow1",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "arrow2",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "arrow3",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "arrow4",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_small_1",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_small_2",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_drawing_door",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_drawing_window",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "drawing_marker",
+  "cls": "DrawingMarker",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "rug1",
+  "cls": "Rug",
+  "copy": "WHITE_WOOL",
+  "full": false
+ },
+ {
+  "name": "rug2",
+  "cls": "Rug",
+  "copy": "WHITE_WOOL",
+  "full": false
+ },
+ {
+  "name": "chain_fence",
+  "cls": "ChainFence",
+  "copy": "IRON_BLOCK",
+  "full": false
+ },
+ {
+  "name": "new_stairs",
+  "cls": "NewStairs",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "bricks",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "thin_fluorescent_light",
+  "cls": "ThinFluorescentLightBlock",
+  "copy": "GLASS",
+  "full": false
+ },
+ {
+  "name": "emergency_light",
+  "cls": "EmergencyLightBlock",
+  "copy": "GLASS",
+  "full": false
+ },
+ {
+  "name": "bottom_trim",
+  "cls": "BottomTrim",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "concrete1",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete2",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete5",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete6",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete7",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete9",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete9slab",
+  "cls": "SlabBlock",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "concrete10",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete11",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "concrete12",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "thin_pipe",
+  "cls": "ThinPipe",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "thin_pipe_corner",
+  "cls": "ThinPipeCorner",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "pipe",
+  "cls": "Pipe",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "pipe_middle",
+  "cls": "Pipe",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "pipe_corner",
+  "cls": "PipeCorner",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "big_pipe",
+  "cls": "Pipe",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "big_pipe_middle",
+  "cls": "Pipe",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "small_pipe_set",
+  "cls": "SmallPipeSet",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_1",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_2",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_3",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_4",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_5",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_6",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_7",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_8",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wall_text_99",
+  "cls": "WallText",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "wooden_crate",
+  "cls": "WoodenCrate",
+  "copy": "OAK_PLANKS",
+  "full": true
+ },
+ {
+  "name": "pool_sky",
+  "cls": "GlassBlock",
+  "copy": "GLASS",
+  "full": true
+ },
+ {
+  "name": "pool_tiles",
+  "cls": "Block",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "pool_tile_wall",
+  "cls": "PoolTileWall",
+  "copy": "STONE",
+  "full": false
+ },
+ {
+  "name": "slope",
+  "cls": "PoolTileSlopeBlock",
+  "copy": "STONE",
+  "full": true
+ },
+ {
+  "name": "ceiling_light",
+  "cls": "CeilingLight",
+  "copy": "GLASS",
+  "full": false
+ },
+ {
+  "name": "power_pole_top",
+  "cls": "UtilityPole",
+  "copy": "OAK_PLANKS",
+  "full": false
+ },
+ {
+  "name": "power_pole",
+  "cls": "UtilityPole",
+  "copy": "OAK_PLANKS",
+  "full": false
+ },
+ {
+  "name": "dirt",
+  "cls": "Block",
+  "copy": "GRASS_BLOCK",
+  "full": true
+ },
+ {
+  "name": "road",
+  "cls": "Block",
+  "copy": null,
+  "full": true
+ },
+ {
+  "name": "red_dirt",
+  "cls": "Block",
+  "copy": "GRASS_BLOCK",
+  "full": true
+ },
+ {
+  "name": "plastic",
+  "cls": "Block",
+  "copy": null,
+  "full": true
+ },
+ {
+  "name": "none_reflective_plastic",
+  "cls": "Block",
+  "copy": null,
+  "full": true
+ },
+ {
+  "name": "red_metal_casing",
+  "cls": "RedMetalCasingBlock",
+  "copy": null,
+  "full": false
+ },
+ {
+  "name": "pillar",
+  "cls": "PillarBlock",
+  "copy": null,
+  "full": false
+ },
+ {
+  "name": "pole",
+  "cls": "UtilityPole",
+  "copy": null,
+  "full": false
+ },
+ {
+  "name": "lamp",
+  "cls": "LampBlock",
+  "copy": null,
+  "full": false
+ },
+ {
+  "name": "window",
+  "cls": "WindowBlock",
+  "copy": "GLASS",
+  "full": false
+ },
+ {
+  "name": "tiny_fluorescent_light",
+  "cls": "TinyFluorescentLightBlock",
+  "copy": "GLASS",
+  "full": false
+ },
+ {
+  "name": "floor_tiling",
+  "cls": "Block",
+  "copy": null,
+  "full": true
+ },
+ {
+  "name": "double_sided_shelf",
+  "cls": "DoubleSidedShelfBlock",
+  "copy": null,
+  "full": false
+ },
+ {
+  "name": "one_sided_shelf",
+  "cls": "DoubleSidedShelfBlock",
+  "copy": null,
+  "full": false
+ },
+ {
+  "name": "pavement",
+  "cls": "Block",
+  "copy": null,
+  "full": true
+ }
+]
