@@ -61,7 +61,7 @@ public final class ArenaNet {
     }
 
     /** Un jugador para la camara: id de entidad, nombre, color de equipo, accion reciente (0 a 1) y vida. */
-    public record CamEntry(int id, String name, int color, float heat, float health, float maxHealth) {
+    public record CamEntry(int id, String name, int color, float heat, float health, float maxHealth, int rival) {
     }
 
     /** Estado para la camara de torneo del administrador. */
@@ -78,6 +78,7 @@ public final class ArenaNet {
                 buf.writeFloat(e.heat());
                 buf.writeFloat(e.health());
                 buf.writeFloat(e.maxHealth());
+                buf.writeVarInt(e.rival() + 1);
             }
         }
 
@@ -86,7 +87,7 @@ public final class ArenaNet {
             int duos = buf.readVarInt(), players = buf.readVarInt(), n = buf.readVarInt();
             java.util.List<CamEntry> list = new java.util.ArrayList<>();
             for (int i = 0; i < n; i++) {
-                list.add(new CamEntry(buf.readVarInt(), buf.readUtf(64), buf.readInt(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
+                list.add(new CamEntry(buf.readVarInt(), buf.readUtf(64), buf.readInt(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt() - 1));
             }
             return new CamState(active, duos, players, list);
         }

@@ -224,14 +224,28 @@ public final class Game {
 
     // ---------------------------------------------------------------- eliminaciones
 
-    @SubscribeEvent
+    // LOWEST: despues de Visceral, que cancela la muerte cuando deja al jugador tirado "muriendose"
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
+        if (state == State.RUNNING && event.getEntity() instanceof ServerPlayer dead && dead.level().dimension() == ArenaBuilder.DIMENSION) {
+            announceDeath(dead);
+        }
         if (state != State.RUNNING || !(event.getEntity() instanceof ServerPlayer p) || !alive.remove(p.getUUID())) return;
         // Solo lo ven los que ya no juegan: a los que siguen vivos no les dice si murio un jugador o un NPC
         Component msg = Component.literal(p.getGameProfile().getName() + " fue eliminado. Quedan "
                 + aliveDuos().size() + " duos.").withStyle(ChatFormatting.RED);
         for (ServerPlayer o : p.server.getPlayerList().getPlayers()) if (!alive.contains(o.getUUID())) o.sendSystemMessage(msg);
         checkWinner(p.server);
+    }
+
+    /** Cada muerte se nota: un cañonazo a lo lejos y todas las luces parpadean. */
+    private static void announceDeath(ServerPlayer dead) {
+        ServerLevel level = dead.serverLevel();
+        com.starlevi.arena.world.LightEvents.deathFlash(level);
+        for (ServerPlayer o : dead.server.getPlayerList().getPlayers()) {
+            o.playNotifySound(net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.MASTER, 0.55f, 0.45f);
+            if (o.level() == level) o.playNotifySound(com.starlevi.arena.ArenaSounds.LIGHTS_OUT.get(), net.minecraft.sounds.SoundSource.AMBIENT, 0.6f, 1.2f);
+        }
     }
 
     @SubscribeEvent

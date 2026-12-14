@@ -80,6 +80,7 @@ final class Bot {
     private int burstLeft, shotWait, strafeDir = 1, strafeTimer, noAmmo;
     private boolean dry;
     private int detour, bump, jumpCd;
+    private int huntTimer = 200;
     private Vec3 detourDir = Vec3.ZERO;
     private boolean drawn;
     private final Map<UUID, Long> ignored = new HashMap<>();
@@ -299,6 +300,27 @@ final class Bot {
                 lootPos = chest;
                 setMode(Mode.LOOT);
                 return;
+            }
+        }
+        // Cazar: cada tanto va hacia donde anda algun rival (sin saber exactamente donde), para no esperar a que lo encuentren
+        if (inGame && (goal == null || huntTimer <= 0) && --huntTimer <= 0) {
+            huntTimer = 300 + rnd.nextInt(500);
+            if (rnd.nextFloat() < 0.25f + aggression * 0.55f) {
+                ServerPlayer prey = null;
+                double best = 1e9;
+                for (ServerPlayer o : p.serverLevel().players()) {
+                    if (!isEnemy(o) || Bots.mateOf(p) == o) continue;
+                    double d = o.distanceToSqr(p) * (0.6 + rnd.nextFloat() * 0.8);
+                    if (d < best) {
+                        best = d;
+                        prey = o;
+                    }
+                }
+                if (prey != null) {
+                    BlockPos near = prey.blockPosition().offset(rnd.nextInt(13) - 6, 0, rnd.nextInt(13) - 6);
+                    setGoal(near, 3);
+                    sprint = true;
+                }
             }
         }
         ServerPlayer mate = Bots.mateOf(p);
@@ -644,6 +666,14 @@ final class Bot {
             node++;
             return node >= path.size();
         }
+        // Atajo: si se puede ir derecho a un punto mas adelante del camino, no hace zigzag por cada esquina
+        if (pathAge % 4 == 0) {
+            while (node + 1 < path.size() && straight(path.get(node + 1))) node++;
+            n = path.get(node);
+            c = Vec3.atBottomCenterOf(n);
+            to = c.subtract(p.position());
+            flat = Math.sqrt(to.x * to.x + to.z * to.z);
+        }
         // Puertas cerradas en el camino: se abren
         for (BlockPos q : new BlockPos[]{n, n.above()}) {
             BlockState s = p.level().getBlockState(q);
@@ -672,6 +702,11 @@ final class Bot {
             return false;
         }
         if (to.y > 0.5 && flat < 1.6 && p.onGround() && jumpCd <= 0) jump = true;
+        // Rozando una pared en diagonal: deslizarse por el eje que esta libre en vez de empujar contra ella
+        if (p.horizontalCollision && moveDir != null) {
+            Vec3 slide = slide(moveDir);
+            if (slide != null) moveDir = slide;
+        }
         if (p.horizontalCollision && p.onGround()) {
             if (canJumpOver(moveDir) && jumpCd <= 0 && bump < 3) {
                 jump = true;
@@ -698,6 +733,14 @@ final class Bot {
                 stuck++;
                 if (stuck == 1 || stuck == 2) startDetour(moveDir);
                 if (stuck >= 4) {
+                    // Trabado de verdad: si nadie lo esta mirando, se "destraba" corriendose al proximo punto del camino
+                    if (!watched() && node + 1 < path.size()) {
+                        BlockPos jumpTo = path.get(Math.min(node + 2, path.size() - 1));
+                        p.teleportTo(jumpTo.getX() + 0.5, jumpTo.getY(), jumpTo.getZ() + 0.5);
+                        stuck = 0;
+                        node = Math.min(node + 2, path.size() - 1);
+                        return false;
+                    }
                     path = List.of();
                     goal = null;
                     if (mode == Mode.LOOT && lootPos != null) {
@@ -710,6 +753,47 @@ final class Bot {
                 stuck = 0;
             }
             lastCheck = p.position();
+        }
+        return false;
+    }
+
+    /** Se puede caminar derecho hasta ese punto: sin chocar y con piso todo el camino. */
+    private boolean straight(BlockPos target) {
+        Vec3 from = p.position();
+        Vec3 to = Vec3.atBottomCenterOf(target);
+        if (Math.abs(to.y - from.y) > 0.5) return false;
+        Vec3 d = to.subtract(from);
+        double len = Math.sqrt(d.x * d.x + d.z * d.z);
+        if (len > 7) return false;
+        var level = p.level();
+        var box = p.getBoundingBox();
+        for (double t = 0.3; t <= len; t += 0.3) {
+            Vec3 off = new Vec3(d.x / len * t, 0.01, d.z / len * t);
+            var moved = box.move(off);
+            if (!level.noCollision(p, moved)) return false;
+            if (level.noCollision(p, moved.move(0, -0.7, 0))) return false; // sin piso: no cortar por ahi
+        }
+        return true;
+    }
+
+    /** De una direccion que choca, el eje (x o z) que si deja avanzar. */
+    private Vec3 slide(Vec3 dir) {
+        var level = p.level();
+        var box = p.getBoundingBox();
+        Vec3 ax = new Vec3(Math.signum(dir.x), 0, 0), az = new Vec3(0, 0, Math.signum(dir.z));
+        boolean xFirst = Math.abs(dir.x) >= Math.abs(dir.z);
+        for (Vec3 a : xFirst ? new Vec3[]{ax, az} : new Vec3[]{az, ax}) {
+            if (a.lengthSqr() < 0.5) continue;
+            if (level.noCollision(p, box.move(a.scale(0.35)))) return a;
+        }
+        return null;
+    }
+
+    /** Algun jugador real lo esta viendo de cerca. */
+    private boolean watched() {
+        for (ServerPlayer o : p.serverLevel().players()) {
+            if (o == p || o.getTags().contains(Bots.TAG)) continue;
+            if (o.distanceTo(p) < 28 && o.hasLineOfSight(p)) return true;
         }
         return false;
     }

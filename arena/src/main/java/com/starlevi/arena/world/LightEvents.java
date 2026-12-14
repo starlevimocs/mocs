@@ -90,6 +90,30 @@ public final class LightEvents {
     }
 
     /** Apaga o enciende todas las luces de una casilla (0 a 8). */
+    /** Aviso de muerte: las luces cerca de los jugadores parpadean dos veces, un poco desparejas. */
+    public static void deathFlash(ServerLevel level) {
+        ArenaData data = ArenaData.get(level);
+        if (!data.generated) return;
+        java.util.List<ServerPlayer> players = level.players();
+        for (int i = 0; i < data.lightPos.length; i++) {
+            if (dark[data.lightZone[i]]) continue;
+            BlockPos pos = BlockPos.of(data.lightPos[i]);
+            boolean near = false;
+            for (ServerPlayer p : players) {
+                if (p.blockPosition().distSqr(pos) < 48 * 48) {
+                    near = true;
+                    break;
+                }
+            }
+            if (!near) continue;
+            long t = tick + RND.nextInt(3);
+            scheduled.add(new long[]{t, i, 0});
+            scheduled.add(new long[]{t + 4, i, 1});
+            scheduled.add(new long[]{t + 8, i, 0});
+            scheduled.add(new long[]{t + 13 + RND.nextInt(3), i, 1});
+        }
+    }
+
     public static void setZone(ServerLevel level, int zone, boolean on) {
         ArenaData data = ArenaData.get(level);
         dark[zone] = !on;

@@ -46,6 +46,8 @@ public final class TournamentCam {
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     /** Ultimo momento de accion (disparo o herida) de cada jugador, para el director automatico. */
     private static final Map<UUID, Long> ACTION = new HashMap<>();
+    /** Con quien esta peleando cada uno (id de entidad y momento), para el plano de duelo. */
+    private static final Map<UUID, long[]> RIVAL = new HashMap<>();
 
     private TournamentCam() {
     }
@@ -82,6 +84,7 @@ public final class TournamentCam {
                 Session s = SESSIONS.get(admin.getUUID());
                 if (s == null) return;
                 ServerPlayer t = byId(admin.server, a.target());
+                if (a.target() < 0) s.target = null; // camara libre: el admin vuela solo
                 if (t != null) {
                     s.target = t.getUUID();
                     keepNear(admin, t, true);
@@ -118,8 +121,10 @@ public final class TournamentCam {
                 Long last = ACTION.get(p.getUUID());
                 float heat = last == null ? 0 : Math.max(0, 1 - (now - last) / 200f);
                 Integer color = p.getTeam() != null ? p.getTeam().getColor().getColor() : null;
+                long[] rv = RIVAL.get(p.getUUID());
+                int rival = rv != null && now - rv[1] < 120 ? (int) rv[0] : -1;
                 list.add(new ArenaNet.CamEntry(p.getId(), p.getGameProfile().getName(), color == null ? 0xFFFFFF : color,
-                        heat, p.getHealth(), p.getMaxHealth()));
+                        heat, p.getHealth(), p.getMaxHealth(), rival));
             }
         }
         ArenaNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> admin),
@@ -155,6 +160,10 @@ public final class TournamentCam {
         long now = victim.server.getTickCount();
         mark(victim, now);
         mark(event.getSource().getEntity(), now);
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker && attacker != victim) {
+            RIVAL.put(victim.getUUID(), new long[]{attacker.getId(), now});
+            RIVAL.put(attacker.getUUID(), new long[]{victim.getId(), now});
+        }
     }
 
     @SubscribeEvent

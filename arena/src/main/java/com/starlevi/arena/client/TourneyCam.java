@@ -47,7 +47,8 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = ArenaMod.ID, value = Dist.CLIENT)
 public final class TourneyCam {
     enum Shot {
-        POV("Primera persona"), SHOULDER("Hombro"), ORBIT("Orbita"), DRONE("Dron"), TRIPOD("Tripode");
+        POV("Primera persona"), SHOULDER("Hombro"), ORBIT("Orbita"), DRONE("Dron"), TRIPOD("Tripode"),
+        FRONT("Frente"), SIDE("Lateral"), TOP("Cenital"), DUEL("Duelo"), FREE("Camara libre");
         final String label;
 
         Shot(String label) {
@@ -63,6 +64,8 @@ public final class TourneyCam {
     static final KeyMapping DIRECTOR = new KeyMapping("Director automatico", GLFW.GLFW_KEY_R, CATEGORY);
     static final KeyMapping EFFECTS = new KeyMapping("Efectos del bodycam", GLFW.GLFW_KEY_V, CATEGORY);
     static final KeyMapping HUD = new KeyMapping("Carteles", GLFW.GLFW_KEY_H, CATEGORY);
+    static final KeyMapping FREE_KEY = new KeyMapping("Camara libre", GLFW.GLFW_KEY_F, CATEGORY);
+    static final KeyMapping OUTLINE = new KeyMapping("Contornos de jugadores", GLFW.GLFW_KEY_O, CATEGORY);
 
     private static final String[] EFFECT_MODES = {"clean", "off", "full"};
     private static final String[] EFFECT_LABELS = {"Limpio", "Sin efectos", "Bodycam completo"};
@@ -71,7 +74,7 @@ public final class TourneyCam {
     private static ArenaNet.CamState state;
     private static int targetId = -1;
     private static Shot shot = Shot.SHOULDER;
-    private static boolean director = true, hud = true;
+    private static boolean director = true, hud = true, outlines;
     private static int effects;
     private static Marker eye;
     private static CameraType savedType;
@@ -93,7 +96,7 @@ public final class TourneyCam {
     public static final class Keys {
         @SubscribeEvent
         public static void register(RegisterKeyMappingsEvent event) {
-            for (KeyMapping k : new KeyMapping[]{TOGGLE, NEXT, PREV, SHOT, DIRECTOR, EFFECTS, HUD}) event.register(k);
+            for (KeyMapping k : new KeyMapping[]{TOGGLE, NEXT, PREV, SHOT, DIRECTOR, EFFECTS, HUD, FREE_KEY, OUTLINE}) event.register(k);
         }
     }
 
@@ -153,6 +156,8 @@ public final class TourneyCam {
         System.clearProperty("bodycam.cam");
         if (mc.player != null) mc.setCameraEntity(mc.player);
         if (savedType != null) mc.options.setCameraType(savedType);
+        mc.options.keySpectatorOutlines.setDown(false);
+        shot = Shot.SHOULDER;
         eye = null;
         targetId = -1;
         state = null;
@@ -176,7 +181,24 @@ public final class TourneyCam {
         if (!active) return;
         while (NEXT.consumeClick()) step(1);
         while (PREV.consumeClick()) step(-1);
-        while (SHOT.consumeClick()) cut(targetId, Shot.values()[(shot.ordinal() + 1) % Shot.values().length]);
+        while (SHOT.consumeClick()) {
+            Shot next = Shot.values()[(shot.ordinal() + 1) % Shot.values().length];
+            if (next == Shot.FREE) next = Shot.POV;
+            cut(targetId, next);
+        }
+        while (FREE_KEY.consumeClick()) {
+            if (shot == Shot.FREE) {
+                cut(targetId, Shot.SHOULDER);
+            } else {
+                shot = Shot.FREE;
+                director = false;
+                send(ArenaNet.CamAction.FOLLOW, -1);
+                mc.setCameraEntity(mc.player);
+                mc.player.displayClientMessage(Component.literal("Camara libre: volas con WASD, espacio y shift"), true);
+            }
+        }
+        while (OUTLINE.consumeClick()) outlines = !outlines;
+        mc.options.keySpectatorOutlines.setDown(shot == Shot.FREE || outlines);
         while (DIRECTOR.consumeClick()) {
             director = !director;
             mc.player.displayClientMessage(Component.literal("Director automatico: " + (director ? "si" : "no")), true);
@@ -187,6 +209,10 @@ public final class TourneyCam {
             mc.player.displayClientMessage(Component.literal("Efectos: " + EFFECT_LABELS[effects]), true);
         }
         while (HUD.consumeClick()) hud = !hud;
+        if (shot == Shot.FREE && pendingTarget < 0) {
+            if (mc.getCameraEntity() != mc.player) mc.setCameraEntity(mc.player);
+            return;
+        }
         if (mc.getCameraEntity() != eye) mc.setCameraEntity(eye);
         if (mc.options.getCameraType() != CameraType.FIRST_PERSON) mc.options.setCameraType(CameraType.FIRST_PERSON);
 
@@ -214,11 +240,12 @@ public final class TourneyCam {
         int i = 0;
         for (int k = 0; k < list.size(); k++) if (list.get(k).id() == targetId) i = k;
         int next = Math.floorMod(i + dir, list.size());
-        cut(list.get(next).id(), shot);
+        cut(list.get(next).id(), shot == Shot.FREE ? Shot.SHOULDER : shot);
         directorWait = 400; // si lo elegis a mano, el director espera un rato
     }
 
     private static void cut(int id, Shot s) {
+        if (s == Shot.FREE) s = Shot.SHOULDER;
         pendingTarget = id;
         pendingShot = s;
         fade = 8;
@@ -245,8 +272,10 @@ public final class TourneyCam {
             boolean action = pick != null && pick.heat() > 0.4f;
             Shot s;
             float r = RND.nextFloat();
-            if (action) s = r < 0.4f ? Shot.SHOULDER : r < 0.65f ? Shot.POV : r < 0.85f ? Shot.TRIPOD : Shot.DRONE;
-            else s = r < 0.3f ? Shot.ORBIT : r < 0.55f ? Shot.DRONE : r < 0.8f ? Shot.TRIPOD : Shot.SHOULDER;
+            boolean duel = pick != null && pick.rival() >= 0 && Minecraft.getInstance().level.getEntity(pick.rival()) != null;
+            if (duel && r < 0.4f) s = Shot.DUEL;
+            else if (action) s = r < 0.55f ? Shot.SHOULDER : r < 0.7f ? Shot.POV : r < 0.82f ? Shot.TRIPOD : r < 0.92f ? Shot.SIDE : Shot.FRONT;
+            else s = r < 0.22f ? Shot.ORBIT : r < 0.42f ? Shot.DRONE : r < 0.6f ? Shot.TRIPOD : r < 0.72f ? Shot.TOP : r < 0.86f ? Shot.SIDE : Shot.FRONT;
             // A veces solo cambia el plano y se queda con el mismo jugador
             int id = pick == null ? targetId : (cur != null && !lost && RND.nextFloat() < 0.3f ? cur.id() : pick.id());
             cut(id, s);
@@ -305,6 +334,40 @@ public final class TourneyCam {
                 Vec3 back = new Vec3(look.x, 0, look.z).normalize();
                 Vec3 pos = clip(chest, chest.subtract(back.scale(6)).add(right.scale(1.5)).add(0, 3.2, 0));
                 return lookAt(pos, chest, 64, 0.07f, 0);
+            }
+            case FRONT -> {
+                Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
+                Vec3 pos = clip(eyePos, eyePos.add(flat.scale(2.7)).add(right.scale(0.4)).add(0, -0.15, 0));
+                return lookAt(pos, eyePos.add(0, -0.15, 0), 62, 0.3f, 0);
+            }
+            case SIDE -> {
+                Vec3 pos = clip(chest, chest.add(right.scale(4.2)).add(0, 0.5, 0));
+                return lookAt(pos, chest.add(look.scale(0.8)), 58, 0.18f, 0);
+            }
+            case TOP -> {
+                Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
+                Vec3 pos = clip(chest, chest.add(0, 9, 0).subtract(flat.scale(1.5)));
+                return lookAt(pos, chest, 62, 0.15f, 0);
+            }
+            case DUEL -> {
+                ArenaNet.CamEntry me = find(targetId);
+                Entity rival = me != null && me.rival() >= 0 ? Minecraft.getInstance().level.getEntity(me.rival()) : null;
+                if (rival == null) {
+                    Vec3 pos = clip(eyePos, eyePos.subtract(look.scale(2.3)).add(right.scale(0.75)).add(0, 0.2, 0));
+                    return lookAt(pos, eyePos.add(Vec3.directionFromRotation(tPitch, tYaw).scale(25)), 68, 0.35f, 0);
+                }
+                Vec3 other = rival.position().add(0, rival.getBbHeight() * 0.65, 0);
+                Vec3 mid = chest.add(other).scale(0.5);
+                Vec3 dir = other.subtract(chest);
+                double dist = dir.length();
+                Vec3 perp = new Vec3(-dir.z, 0, dir.x).normalize();
+                double back = Math.max(4.5, dist * 0.85);
+                Vec3 pos = clip(mid, mid.add(perp.scale(back)).add(0, 1.6, 0));
+                float zoom = (float) Mth.clamp(Math.toDegrees(2 * Math.atan((dist / 2 + 1.8) / Math.max(pos.distanceTo(mid), 1))), 40, 85);
+                return lookAt(pos, mid, zoom, 0.12f, 0);
+            }
+            case FREE -> {
+                return null;
             }
             case TRIPOD -> {
                 if (tripod == null || --tripodCheck <= 0) {
@@ -436,6 +499,7 @@ public final class TourneyCam {
 
         // Arriba a la izquierda: en vivo y plano
         if ((time / 600) % 2 == 0) g.fill(10, 10, 16, 16, 0xFFE02020);
+        if (shot == Shot.FREE) g.drawString(font, "F: volver · O: contornos", 10, 33, 0x88FFFFFF, true);
         g.drawString(font, "EN VIVO", 20, 9, 0xFFFFFFFF, true);
         g.drawString(font, shot.label.toUpperCase() + (director ? " · DIRECTOR" : ""), 10, 21, 0xAAFFFFFF, true);
 
