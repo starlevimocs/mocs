@@ -46,4 +46,4 @@ jobs:
           git pull --rebase
           git add -f arena/dist
           git diff --cached --quiet || git commit -m "Arena: jar compilado"
-          git push
+          for i in 1 2 3 4 5; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push && break; sleep 5; done
