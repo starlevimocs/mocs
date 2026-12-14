@@ -187,6 +187,8 @@ public abstract class Zone {
         for (int i = 0; i < t.xs.length; i++) {
             String state = t.states.get(t.ids[i]);
             if (state.startsWith("minecraft:structure_void")) continue;
+            // Marcadores de dibujos del mod original: sin su renderizado se ven como un bloque verde
+            if (state.startsWith("arena:drawing_marker")) state = "minecraft:air";
             int x = t.xs[i], z = t.zs[i];
             int rx, rz;
             switch (rot) {
@@ -319,7 +321,7 @@ public abstract class Zone {
 
     /** Lugares para contenedores; las zonas con pasillos angostos lo cambian. */
     void findSpots() {
-        collectSpots(4);
+        collectSpots(2);
     }
 
     /** Detalles de Survivor Arsenal que tira la zona (papeles, vidrios...). Vacio = ninguno. */

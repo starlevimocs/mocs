@@ -75,9 +75,9 @@ public final class ArenaMap {
      */
     private void assignLoot() {
         Map<Zone.Frame, int[]> targets = new EnumMap<>(Zone.Frame.class);
-        targets.put(Zone.Frame.CORNER, new int[]{12, 9, 3, 0});
-        targets.put(Zone.Frame.EDGE, new int[]{5, 10, 10, 0});
-        targets.put(Zone.Frame.CENTER, new int[]{0, 0, 12, 18});
+        targets.put(Zone.Frame.CORNER, new int[]{30, 22, 8, 0});
+        targets.put(Zone.Frame.EDGE, new int[]{14, 26, 24, 0});
+        targets.put(Zone.Frame.CENTER, new int[]{0, 0, 26, 36});
         int[] kinds = {Zone.WEAPON, Zone.MEDICAL, Zone.AMMO, Zone.WEAPON, Zone.MEDICAL, Zone.AMMO, Zone.FOOD, Zone.MEDICAL, Zone.MISC};
         for (Zone.Frame frame : Zone.Frame.values()) {
             List<Zone> group = new ArrayList<>();
@@ -113,7 +113,7 @@ public final class ArenaMap {
     /** Elige n lugares separados entre si al menos 6 bloques cuando se puede. */
     private static List<Zone.Spot> spread(List<Zone.Spot> spots, int n) {
         List<Zone.Spot> out = new ArrayList<>();
-        for (int minGap : new int[]{10, 6, 0}) {
+        for (int minGap : new int[]{7, 4, 0}) {
             for (Zone.Spot s : spots) {
                 if (out.size() >= n) return out;
                 if (out.contains(s)) continue;
