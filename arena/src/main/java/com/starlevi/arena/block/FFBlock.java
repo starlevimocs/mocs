@@ -44,7 +44,14 @@ public class FFBlock extends Block implements SimpleWaterloggedBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return shapes.computeIfAbsent(state, this::computeShape);
+        return shapes.computeIfAbsent(state, s -> {
+            try {
+                return computeShape(s);
+            } catch (RuntimeException e) {
+                // Nunca romper la carga del juego por una forma: cubo completo
+                return Shapes.block();
+            }
+        });
     }
 
     @Override
@@ -85,8 +92,20 @@ public class FFBlock extends Block implements SimpleWaterloggedBlock {
         VoxelShape shape = Shapes.empty();
         for (JsonElement b : boxes.getAsJsonArray()) {
             JsonArray a = b.getAsJsonArray();
-            shape = Shapes.or(shape, Block.box(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(),
-                    a.get(3).getAsDouble(), a.get(4).getAsDouble(), a.get(5).getAsDouble()));
+            double[] v = new double[6];
+            for (int i = 0; i < 6; i++) v[i] = Math.max(0, Math.min(16, a.get(i).getAsDouble()));
+            // Piezas del modelo fuera del bloque o invertidas: se ordenan y se descartan si no tienen volumen
+            boolean empty = false;
+            for (int i = 0; i < 3; i++) {
+                if (v[i] > v[i + 3]) {
+                    double t = v[i];
+                    v[i] = v[i + 3];
+                    v[i + 3] = t;
+                }
+                if (v[i + 3] - v[i] < 0.01) empty = true;
+            }
+            if (empty) continue;
+            shape = Shapes.or(shape, Block.box(v[0], v[1], v[2], v[3], v[4], v[5]));
         }
         return shape.isEmpty() ? Shapes.block() : shape.optimize();
     }
