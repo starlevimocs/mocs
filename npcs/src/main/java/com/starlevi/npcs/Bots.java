@@ -322,6 +322,23 @@ public final class Bots {
                 continue;
             }
             b.giveUpAt = -1;
+            // Volteado por un golpe: quieto en el piso, y despues espera a que termine la animacion de levantarse
+            // (unos 2 segundos en Visceral) antes de volver a moverse o disparar
+            boolean down = Visceral.isDowned(p);
+            if (down) b.recoverUntil = now + 34 + RND.nextInt(16);
+            if (down || now < b.recoverUntil) {
+                p.zza = 0;
+                p.xxa = 0;
+                p.setJumping(false);
+                p.setSprinting(false);
+                p.setShiftKeyDown(false);
+                try {
+                    p.resetLastActionTime();
+                    p.doTick();
+                } catch (Exception ignored) {
+                }
+                continue;
+            }
             try {
                 if (!paused) {
                     b.tick(now);

@@ -13,7 +13,7 @@ import java.lang.reflect.Method;
  */
 final class Visceral {
     private static boolean ready, failed;
-    private static Method isDying, chooseRespawn;
+    private static Method isDying, chooseRespawn, isDowned;
 
     private Visceral() {
     }
@@ -25,6 +25,7 @@ final class Visceral {
             Class<?> c = Class.forName("dev.tomer.visceral.hit.Dying");
             isDying = c.getMethod("isDying", Entity.class);
             chooseRespawn = c.getMethod("chooseRespawn", ServerPlayer.class);
+            isDowned = Class.forName("dev.tomer.visceral.hit.Knockdowns").getMethod("isDowned", Entity.class);
             ready = true;
         } catch (Exception e) {
             failed = true;
@@ -36,6 +37,16 @@ final class Visceral {
         if (!init()) return false;
         try {
             return (boolean) isDying.invoke(null, e);
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    /** Tirado por un golpe fuerte (no muriendose): esta en el piso como ragdoll y despues se levanta. */
+    static boolean isDowned(Entity e) {
+        if (!init()) return false;
+        try {
+            return (boolean) isDowned.invoke(null, e);
         } catch (Exception ex) {
             return false;
         }

@@ -93,6 +93,7 @@ final class Bot {
 
     long respawnAt = -1;
     long giveUpAt = -1;
+    long recoverUntil = -1;
 
     Bot(UUID id, ServerPlayer p) {
         this.id = id;
