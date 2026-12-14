@@ -1,0 +1,49 @@
+name: Compilar Arena
+
+on:
+  push:
+    branches: [main, claude/bodycam]
+    paths:
+      - 'arena/**'
+      - '.github/workflows/arena.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.8
+
+      - name: Compilar Arena
+        run: gradle -p arena build --no-daemon --console=plain
+
+      - name: Guardar el jar como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena
+          path: arena/build/libs/arena-*.jar
+          if-no-files-found: error
+
+      - name: Guardar el jar en la rama
+        if: github.ref == 'refs/heads/claude/bodycam'
+        run: |
+          mkdir -p arena/dist
+          cp arena/build/libs/arena-*.jar arena/dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase
+          git add -f arena/dist
+          git diff --cached --quiet || git commit -m "Arena: jar compilado"
+          git push
