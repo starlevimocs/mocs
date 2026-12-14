@@ -263,6 +263,14 @@ public final class Game {
         p.teleportTo(arena, c.getX() + 0.5, c.getY() + 3, c.getZ() + 0.5, 0, 0);
     }
 
+    public static int duosLeft() {
+        return state == State.RUNNING || state == State.ENDED ? aliveDuos().size() : 0;
+    }
+
+    public static int playersLeft() {
+        return state == State.RUNNING || state == State.ENDED ? alive.size() : 0;
+    }
+
     private static Set<Integer> aliveDuos() {
         Set<Integer> left = new HashSet<>();
         for (Map.Entry<Integer, List<UUID>> e : duos.entrySet())

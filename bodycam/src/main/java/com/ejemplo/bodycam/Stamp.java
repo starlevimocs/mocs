@@ -20,7 +20,7 @@ public class Stamp {
     @SubscribeEvent
     public static void draw(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!ClientKeys.enabled || !BodycamConfig.STAMP.get() || mc.player == null) {
+        if (!ClientKeys.enabled || !BodycamConfig.STAMP.get() || mc.player == null || Broadcast.active() && !"full".equals(Broadcast.mode())) {
             return;
         }
         GuiGraphics g = event.getGuiGraphics();

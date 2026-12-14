@@ -236,6 +236,40 @@
           "weight": 36
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:katana",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:sledgehammer",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:lucille",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:improvised_great_axe",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:sawblade_axe",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 30
+        }
+      ]
     }
   ]
 }

@@ -38,7 +38,7 @@ public class Sounds {
 
         @Override
         public void tick() {
-            if (!ClientKeys.enabled || Minecraft.getInstance().player == null) {
+            if (!ClientKeys.enabled || Minecraft.getInstance().player == null || Broadcast.active()) {
                 stop();
                 return;
             }
@@ -57,7 +57,7 @@ public class Sounds {
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.phase != TickEvent.Phase.END || mc.player == null || !ClientKeys.enabled || --retry > 0) {
+        if (event.phase != TickEvent.Phase.END || mc.player == null || !ClientKeys.enabled || Broadcast.active() || --retry > 0) {
             return;
         }
         retry = 20;

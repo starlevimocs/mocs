@@ -42,7 +42,7 @@ import java.util.UUID;
  * mouse (con la mano que tiembla y tarda en llegar), saltos, agacharse, lootear, curarse y pelear.
  */
 final class Bot {
-    enum Mode { IDLE, WANDER, LOOT, COMBAT, SEARCH, FLEE, HEAL }
+    enum Mode { IDLE, WANDER, LOOT, COMBAT, MELEE, SEARCH, FLEE, HEAL }
 
     final UUID id;
     ServerPlayer p;
@@ -78,6 +78,9 @@ final class Bot {
     private boolean canSee;
     private float errYaw, errPitch;
     private int burstLeft, shotWait, strafeDir = 1, strafeTimer, noAmmo;
+    private boolean dry;
+    private int detour, bump, jumpCd;
+    private Vec3 detourDir = Vec3.ZERO;
     private boolean drawn;
     private final Map<UUID, Long> ignored = new HashMap<>();
 
@@ -125,6 +128,7 @@ final class Bot {
             case COMBAT -> combat(now);
             case SEARCH -> search();
             case FLEE -> flee(now);
+            case MELEE -> melee(now);
         }
         if (inGame && now % 20 == 0) flashlight();
         apply();
@@ -133,8 +137,12 @@ final class Bot {
     private void decide(long now, boolean inGame) {
         float h = p.getHealth() / p.getMaxHealth();
         if (inGame && target != null && reaction <= 0) {
-            if (h < 0.35f || !hasUsableGun()) {
+            boolean gun = hasUsableGun();
+            boolean melee = !gun && (Loadout.findMelee(p) >= 0 || aggression > 0.55f);
+            if (h < 0.35f || !gun && !melee) {
                 setMode(Mode.FLEE);
+            } else if (melee && (canSee || mode == Mode.MELEE)) {
+                setMode(Mode.MELEE);
             } else if (canSee) {
                 setMode(Mode.COMBAT);
             } else if (mode != Mode.FLEE) {
@@ -142,7 +150,7 @@ final class Bot {
             }
             return;
         }
-        if (target == null && (mode == Mode.COMBAT || mode == Mode.SEARCH || (mode == Mode.FLEE && now - lastHurtTick > 140))) {
+        if (target == null && (mode == Mode.COMBAT || mode == Mode.MELEE || mode == Mode.SEARCH || (mode == Mode.FLEE && now - lastHurtTick > 140))) {
             setMode(needsHeal() ? Mode.HEAL : Mode.WANDER);
             return;
         }
@@ -429,7 +437,10 @@ final class Bot {
                     select(other);
                     noAmmo = 0;
                 } else {
-                    setMode(Mode.FLEE);
+                    // Arma vacia y sin balas que le sirvan: a pelear cuerpo a cuerpo (o escapar)
+                    dry = true;
+                    noAmmo = 0;
+                    setMode(Loadout.findMelee(p) >= 0 || aggression > 0.55f ? Mode.MELEE : Mode.FLEE);
                 }
             }
             return;
@@ -458,6 +469,51 @@ final class Bot {
             case "NEED_BOLT" -> shotWait = 6;
             default -> {
             }
+        }
+    }
+
+    /** Cuerpo a cuerpo: acercarse corriendo, pegar cuando el golpe esta cargado, moverse en circulo. */
+    private void melee(long now) {
+        LivingEntity t = target;
+        if (t == null) return;
+        int slot = Loadout.findMelee(p);
+        if (slot >= 0) {
+            if (p.getInventory().selected != slot) select(slot);
+        } else if (Gun.isGun(p.getMainHandItem())) {
+            int empty = Loadout.find(p, ItemStack::isEmpty);
+            if (empty >= 0 && empty < Inventory.getSelectionSize()) p.getInventory().selected = empty;
+        }
+        Gun.aim(p, false);
+        double d = t.distanceTo(p);
+        Vec3 to = t.position().subtract(p.position());
+        Vec3 flat = new Vec3(to.x, 0, to.z).normalize();
+        if (d > 5 || !canSee) {
+            if (goal == null || pathAge > 15) setGoal(t.blockPosition(), 1);
+            follow(true);
+            sprint = true;
+        } else {
+            Vec3 side = new Vec3(-flat.z, 0, flat.x).scale(strafeDir);
+            if (--strafeTimer <= 0) {
+                strafeTimer = 10 + rnd.nextInt(25);
+                strafeDir = rnd.nextBoolean() ? 1 : -1;
+            }
+            moveDir = d > 2.2 ? flat.add(side.scale(0.35)).normalize() : side.add(flat.scale(-0.2)).normalize();
+            sprint = d > 2.6;
+        }
+        Vec3 dir = t.position().add(0, t.getBbHeight() * 0.7, 0).subtract(p.getEyePosition());
+        float yaw = (float) (Mth.atan2(dir.z, dir.x) * Mth.RAD_TO_DEG) - 90f;
+        float pitch = (float) -(Mth.atan2(dir.y, Math.sqrt(dir.x * dir.x + dir.z * dir.z)) * Mth.RAD_TO_DEG);
+        errYaw = errYaw * 0.8f + (rnd.nextFloat() - 0.5f) * (2f + (1 - skill) * 4f);
+        errPitch = errPitch * 0.8f + (rnd.nextFloat() - 0.5f) * 2f;
+        wantYaw = yaw + errYaw;
+        wantPitch = pitch + errPitch;
+        turnSpeed = 18 + skill * 22;
+        // Saltar antes de pegar para el critico, como hace la gente
+        if (d < 3.5 && p.onGround() && p.getAttackStrengthScale(0.5f) > 0.8f && rnd.nextFloat() < 0.04f + skill * 0.06f) jump = true;
+        float off = Math.abs(Mth.wrapDegrees(p.getYRot() - yaw));
+        if (d < 3.0 && canSee && off < 30 && p.getAttackStrengthScale(0.5f) >= 0.92f) {
+            p.attack(t);
+            p.swing(InteractionHand.MAIN_HAND, true);
         }
     }
 
@@ -604,8 +660,28 @@ final class Bot {
             }
             turnSpeed = 9 + rnd.nextFloat() * 6;
         }
-        if (to.y > 0.5 && flat < 1.6 && p.onGround()) jump = true;
-        if (p.horizontalCollision && p.onGround()) jump = true;
+        // Esquivar: si se trabo contra algo que no se puede saltar, lo rodea por un costado
+        if (detour > 0) {
+            detour--;
+            moveDir = detourDir;
+            if (detour == 0 && goal != null) {
+                BlockPos g = goal;
+                setGoal(g, 2);
+            }
+            return false;
+        }
+        if (to.y > 0.5 && flat < 1.6 && p.onGround() && jumpCd <= 0) jump = true;
+        if (p.horizontalCollision && p.onGround()) {
+            if (canJumpOver(moveDir) && jumpCd <= 0 && bump < 3) {
+                jump = true;
+                bump++;
+            } else if (++bump > 4) {
+                startDetour(moveDir);
+                return false;
+            }
+        } else if (p.onGround() && !p.horizontalCollision) {
+            bump = 0;
+        }
 
         // Correr a ratos en los tramos largos, con algun salto suelto
         if (mode == Mode.WANDER || mode == Mode.LOOT) {
@@ -616,11 +692,11 @@ final class Bot {
             if (sprint && p.onGround() && rnd.nextFloat() < 0.015f) jump = true;
         }
 
-        if (pathAge % 20 == 0) {
-            if (p.position().distanceTo(lastCheck) < 0.6) {
+        if (pathAge % 15 == 0) {
+            if (p.position().distanceTo(lastCheck) < 0.5) {
                 stuck++;
-                jump = true;
-                if (stuck >= 3) {
+                if (stuck == 1 || stuck == 2) startDetour(moveDir);
+                if (stuck >= 4) {
                     path = List.of();
                     goal = null;
                     if (mode == Mode.LOOT && lootPos != null) {
@@ -635,6 +711,34 @@ final class Bot {
             lastCheck = p.position();
         }
         return false;
+    }
+
+    /** Rodear: moverse de costado hacia el lado libre (o hacia atras) un rato y despues recalcular el camino. */
+    private void startDetour(Vec3 dir) {
+        if (dir == null) dir = p.getLookAngle();
+        Vec3 flat = new Vec3(dir.x, 0, dir.z).normalize();
+        Vec3 left = new Vec3(flat.z, 0, -flat.x), right = left.scale(-1);
+        boolean l = !blockedAhead(left), r = !blockedAhead(right);
+        boolean back = !l && !r;
+        Vec3 side = l && r ? (rnd.nextBoolean() ? left : right) : l ? left : r ? right : flat.scale(-1);
+        detourDir = back ? side : side.add(flat.scale(0.25)).normalize();
+        detour = 8 + rnd.nextInt(10);
+        bump = 0;
+        jump = false;
+    }
+
+    /** Se puede saltar lo que hay adelante: mide hasta un bloque y hay lugar arriba para el cuerpo. */
+    private boolean canJumpOver(Vec3 dir) {
+        if (dir == null) return false;
+        var level = p.level();
+        BlockPos feet = BlockPos.containing(p.getX() + dir.x * 0.8, p.getY() + 0.05, p.getZ() + dir.z * 0.8);
+        var shape = level.getBlockState(feet).getCollisionShape(level, feet);
+        double top = shape.isEmpty() ? feet.getY() : feet.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
+        if (top - p.getY() > 1.2) return false;
+        BlockPos body = BlockPos.containing(feet.getX() + 0.5, top + 0.05, feet.getZ() + 0.5);
+        return level.getBlockState(body).getCollisionShape(level, body).isEmpty()
+                && level.getBlockState(body.above()).getCollisionShape(level, body.above()).isEmpty()
+                && level.getBlockState(p.blockPosition().above(2)).getCollisionShape(level, p.blockPosition().above(2)).isEmpty();
     }
 
     private boolean blockedAhead(Vec3 dir) {
@@ -671,6 +775,7 @@ final class Bot {
             ItemStack s = box.getItem(i);
             if (s.isEmpty()) continue;
             boolean want = Gun.isGun(s) && !hasGun
+                    || Loadout.isMelee(s) && Loadout.findMelee(p) < 0
                     || Loadout.isAmmo(s)
                     || Loadout.isHealing(s)
                     || Loadout.id(s).startsWith("visceral:")
@@ -688,6 +793,7 @@ final class Bot {
             taken++;
         }
         box.setChanged();
+        if (taken > 0) dry = false;
         int gun = Loadout.findGun(p);
         if (gun >= 0 && !Gun.isGun(p.getMainHandItem())) {
             Loadout.organize(p);
@@ -698,7 +804,7 @@ final class Bot {
     private boolean hasUsableGun() {
         int g = Loadout.findGun(p);
         if (g < 0) return false;
-        return Gun.ammo(p.getInventory().items.get(g)) > 0 || Loadout.find(p, Loadout::isAmmo) >= 0;
+        return Gun.ammo(p.getInventory().items.get(g)) > 0 || !dry && Loadout.find(p, Loadout::isAmmo) >= 0;
     }
 
     private int otherLoadedGun() {
@@ -826,6 +932,8 @@ final class Bot {
         p.xxa = strafe;
         p.setShiftKeyDown(crouch);
         p.setSprinting(sprint && forward > 0.7f && !crouch && p.getFoodData().getFoodLevel() > 6);
+        if (jumpCd > 0) jumpCd--;
+        if (jump && p.onGround()) jumpCd = 10;
         p.setJumping(jump);
     }
 }

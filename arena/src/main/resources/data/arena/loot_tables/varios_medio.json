@@ -241,6 +241,55 @@
           "weight": 47
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:baseball_bat",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:aluminum_baseball_bat",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:pipe_wrench",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:cleaver",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:hunting_knife",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:iron_machete",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:scrap_hammer",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:kitchen_knife_spear",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 37
+        }
+      ]
     }
   ]
 }

@@ -222,6 +222,65 @@
           "weight": 57
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:kitchen_knife",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:pipe",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:plank",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:nailed_plank",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:rolling_pin",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:scrap_knife",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:golf_stick",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:police_baton",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:broken_glass_bottle",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sa_combat:wooden_spear",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 41
+        }
+      ]
     }
   ]
 }

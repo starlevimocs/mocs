@@ -21,6 +21,8 @@ import java.util.List;
 final class Loadout {
     private static final String[] LOW_GUNS = {"glock_17", "m1911", "m9a4", "p320", "cz75", "tec_9", "uzi", "db_short"};
     private static final String[] MID_GUNS = {"hk_mp5a5", "ump45", "m870", "m1897", "hk_mp7a1", "rhino357"};
+    static final String[] LOW_MELEE = {"sa_combat:kitchen_knife", "sa_combat:pipe", "sa_combat:police_baton", "sa_combat:plank",
+            "sa_combat:rolling_pin", "sa_combat:scrap_knife", "sa_combat:golf_stick", "sa_combat:nailed_plank"};
     private static final String[][] LIGHT_ARMOR = {
             {"sa_combat:scrap_helmet"}, {"sa_combat:scrap_boots", "sa_combat:scrap_leggings"},
             {"sa_combat:improvised_hazmat_helmet"}, {"sa_combat:firefighter_boots"}, {"sa_combat:rpd_police_pants"}};
@@ -51,6 +53,7 @@ final class Loadout {
         float a = rnd.nextFloat();
         String[][] pool = a < 0.45f ? null : a < 0.8f ? LIGHT_ARMOR : MID_ARMOR;
         if (pool != null) for (String id : pool[rnd.nextInt(pool.length)]) add(p, item(id));
+        if (rnd.nextFloat() < 0.45f) add(p, item(LOW_MELEE[rnd.nextInt(LOW_MELEE.length)]));
         if (rnd.nextFloat() < 0.6f) {
             ItemStack light = item("sa_combat:flashlight");
             if (!light.isEmpty()) {
@@ -125,6 +128,33 @@ final class Loadout {
 
     static boolean isFood(ItemStack s) {
         return s.isEdible();
+    }
+
+    /** Arma cuerpo a cuerpo: lo que pega bastante mas que la mano. */
+    static boolean isMelee(ItemStack s) {
+        if (s.isEmpty() || Gun.isGun(s)) return false;
+        double dmg = 0;
+        for (var m : s.getAttributeModifiers(EquipmentSlot.MAINHAND).get(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) {
+            dmg += m.getAmount();
+        }
+        return dmg >= 2.5;
+    }
+
+    static int findMelee(ServerPlayer p) {
+        Inventory inv = p.getInventory();
+        int best = -1;
+        double bestDmg = 0;
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack s = inv.items.get(i);
+            if (!isMelee(s)) continue;
+            double dmg = 0;
+            for (var m : s.getAttributeModifiers(EquipmentSlot.MAINHAND).get(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) dmg += m.getAmount();
+            if (dmg > bestDmg) {
+                bestDmg = dmg;
+                best = i;
+            }
+        }
+        return best;
     }
 
     static boolean isAmmo(ItemStack s) {

@@ -38,7 +38,7 @@ public class LensFilter {
 
     private static boolean shouldRun() {
         Minecraft mc = Minecraft.getInstance();
-        return ClientKeys.enabled && BodycamConfig.SHADER.get() && !failed && mc.level != null;
+        return ClientKeys.enabled && BodycamConfig.SHADER.get() && !failed && mc.level != null && !Broadcast.filterOff();
     }
 
     /** Crea la cadena de efectos o la adapta al tamano de la ventana. */
@@ -134,6 +134,10 @@ public class LensFilter {
         float tanHalf = (float) Math.tan(Math.toRadians(FreeAim.fov()) / 2);
         float vx = (float) Math.tan(Math.toRadians(Mth.clamp(CameraMotion.yawSpeed * shutter, -30, 30))) / (tanHalf * aspect) * 0.5f;
         float vy = (float) Math.tan(Math.toRadians(Mth.clamp(CameraMotion.pitchSpeed * shutter, -30, 30))) / tanHalf * 0.5f;
+        boolean clean = Broadcast.clean();
+        if (clean) vx = vy = 0;
+        float grain = clean ? 0f : (0.07f + 0.06f * e) * BodycamConfig.GRAIN.get().floatValue();
+        float lines = clean ? 0f : BodycamConfig.LINES.get().floatValue();
         float len = (float) Math.sqrt(vx * vx + vy * vy);
         if (len < 0.0008f) {
             vx = vy = 0;
@@ -150,7 +154,7 @@ public class LensFilter {
             var effect = pass.getEffect();
             effect.safeGetUniform("Distortion").set(currentDistortion);
             effect.safeGetUniform("Aberration").set(0.004f + 0.014f * e * pulse);
-            effect.safeGetUniform("Grain").set(0.07f + 0.06f * e);
+            effect.safeGetUniform("Grain").set(grain);
             effect.safeGetUniform("Vignette").set(0.55f + 0.3f * e);
             effect.safeGetUniform("Far").set(mc.gameRenderer.getDepthFar());
             effect.safeGetUniform("Fog").set(BodycamConfig.FOG.get().floatValue());
@@ -159,7 +163,7 @@ public class LensFilter {
             effect.safeGetUniform("BlurVelocity").set(vx, vy);
             effect.safeGetUniform("Exposure").set(exposure);
             effect.safeGetUniform("Ao").set(BodycamConfig.AO.get().floatValue());
-            effect.safeGetUniform("Lines").set(BodycamConfig.LINES.get().floatValue());
+            effect.safeGetUniform("Lines").set(lines);
             effect.safeGetUniform("Underwater").set(underwater);
             effect.safeGetUniform("TanHalfFov").set(tanHalf);
         }

@@ -17,6 +17,7 @@ public class BodycamConfig {
     public static final ForgeConfigSpec.BooleanValue EXPOSURE;
     public static final ForgeConfigSpec.DoubleValue AO;
     public static final ForgeConfigSpec.DoubleValue LINES;
+    public static final ForgeConfigSpec.DoubleValue GRAIN;
     public static final ForgeConfigSpec.BooleanValue WATER;
     public static final ForgeConfigSpec.DoubleValue STEPS;
     public static final ForgeConfigSpec.BooleanValue FREE_AIM;
@@ -40,6 +41,7 @@ public class BodycamConfig {
         SHARPEN = b.comment("Nitidez artificial de camara").defineInRange("nitidez", 0.35, 0.0, 1.5);
         EXPOSURE = b.comment("Exposicion automatica al cambiar de luz").define("exposicion", true);
         AO = b.comment("Oclusion ambiental: rincones y uniones mas oscuros (0 = apagada)").defineInRange("oclusion", 0.8, 0.0, 2.0);
+        GRAIN = b.comment("Cantidad de grano de la imagen (1 = el de antes, 0 = sin grano)").defineInRange("grano", 0.5, 0.0, 2.0);
         LINES = b.comment("Lineas de interferencia VHS (0 = apagadas)").defineInRange("lineas", 1.0, 0.0, 2.0);
         WATER = b.comment("Agua mas clara y luz ondulante bajo el agua").define("agua", true);
         STAMP = b.comment("Fecha, hora y nombre en la esquina").define("sello", true);
