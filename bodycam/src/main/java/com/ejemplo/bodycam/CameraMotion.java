@@ -20,6 +20,9 @@ public class CameraMotion {
     private static long lastNanos;
     private static double noiseTime;
     private static float motion, lastYaw, lastPitch, lagYaw, lagPitch, turnRoll, strafeRoll;
+    private static float lastFinalYaw, lastFinalPitch;
+    /** Velocidad de giro de la camara en grados por segundo; la usa el desenfoque. */
+    static float yawSpeed, pitchSpeed;
 
     // LOWEST: corre despues del retroceso de TACZ, que mueve la rotacion real del jugador
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -28,6 +31,7 @@ public class CameraMotion {
         LocalPlayer player = mc.player;
         if (!ClientKeys.enabled || player == null || mc.getCameraEntity() != player) {
             lastNanos = 0;
+            yawSpeed = pitchSpeed = 0;
             FreeAim.reset();
             return;
         }
@@ -46,7 +50,9 @@ public class CameraMotion {
         if (lastNanos == 0) { // primer cuadro: evita un salto de camara
             lastYaw = aimYaw;
             lastPitch = aimPitch;
-            lagYaw = lagPitch = turnRoll = strafeRoll = motion = 0;
+            lagYaw = lagPitch = turnRoll = strafeRoll = motion = yawSpeed = pitchSpeed = 0;
+            lastFinalYaw = event.getYaw();
+            lastFinalPitch = event.getPitch();
             lastNanos = now;
         }
         float dt = mc.isPaused() ? 0 : Math.min((now - lastNanos) / 1.0e9f, 0.1f);
@@ -111,6 +117,14 @@ public class CameraMotion {
         float finalYaw = camYaw + animYaw;
         float finalPitch = Mth.clamp(camPitch + animPitch, -90, 90);
         float finalRoll = animRoll + roll;
+
+        if (dt > 0) {
+            float k = 1 - (float) Math.exp(-25 * dt);
+            yawSpeed = Mth.lerp(k, yawSpeed, Mth.wrapDegrees(finalYaw - lastFinalYaw) / dt);
+            pitchSpeed = Mth.lerp(k, pitchSpeed, (finalPitch - lastFinalPitch) / dt);
+        }
+        lastFinalYaw = finalYaw;
+        lastFinalPitch = finalPitch;
 
         event.setYaw(finalYaw);
         event.setPitch(finalPitch);

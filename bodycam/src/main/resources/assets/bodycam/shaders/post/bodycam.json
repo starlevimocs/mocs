@@ -1,7 +1,24 @@
 {
-  "targets": ["swap"],
+  "targets": [
+    "swap",
+    "worlddepth",
+    { "name": "bloomA", "width": 480, "height": 270 },
+    { "name": "bloomB", "width": 480, "height": 270 }
+  ],
   "passes": [
-    { "name": "bodycam:bodycam", "intarget": "minecraft:main", "outtarget": "swap" },
+    { "name": "bodycam:bright", "intarget": "minecraft:main", "outtarget": "bloomA" },
+    { "name": "bodycam:blur", "intarget": "bloomA", "outtarget": "bloomB",
+      "uniforms": [{ "name": "Direction", "values": [1.0, 0.0] }] },
+    { "name": "bodycam:blur", "intarget": "bloomB", "outtarget": "bloomA",
+      "uniforms": [{ "name": "Direction", "values": [0.0, 1.0] }] },
+    {
+      "name": "bodycam:bodycam", "intarget": "minecraft:main", "outtarget": "swap",
+      "auxtargets": [
+        { "name": "BloomSampler", "id": "bloomA" },
+        { "name": "WorldDepthSampler", "id": "worlddepth:depth" },
+        { "name": "HandDepthSampler", "id": "minecraft:main:depth" }
+      ]
+    },
     { "name": "blit", "intarget": "swap", "outtarget": "minecraft:main" }
   ]
 }

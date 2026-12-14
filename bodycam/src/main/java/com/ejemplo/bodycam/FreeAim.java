@@ -42,6 +42,10 @@ public class FreeAim {
     private static long frame, handFrame = -1;
     private static PoseStack.Pose handPose;
 
+    static float fov() {
+        return worldFov;
+    }
+
     static boolean canUse(Camera camera, LocalPlayer player) {
         return BodycamConfig.FREE_AIM.get() && !camera.isDetached() && !player.isSleeping() && !player.isSpectator();
     }

@@ -9,6 +9,11 @@ public class BodycamConfig {
     public static final ForgeConfigSpec.DoubleValue ROLL;
     public static final ForgeConfigSpec.DoubleValue LAG;
     public static final ForgeConfigSpec.BooleanValue SHADER;
+    public static final ForgeConfigSpec.DoubleValue BLOOM;
+    public static final ForgeConfigSpec.DoubleValue FOG;
+    public static final ForgeConfigSpec.DoubleValue MOTION_BLUR;
+    public static final ForgeConfigSpec.DoubleValue SHARPEN;
+    public static final ForgeConfigSpec.BooleanValue STAMP;
     public static final ForgeConfigSpec.DoubleValue STEPS;
     public static final ForgeConfigSpec.BooleanValue FREE_AIM;
     public static final ForgeConfigSpec.DoubleValue AIM_ZONE;
@@ -24,7 +29,12 @@ public class BodycamConfig {
         SHAKE = b.comment("Fuerza del temblor (0 = apagado)").defineInRange("temblor", 1.0, 0.0, 3.0);
         ROLL = b.comment("Inclinacion al girar y caminar de costado").defineInRange("inclinacion", 1.0, 0.0, 3.0);
         LAG = b.comment("Retraso de la camara al mover el mouse (solo sin punteria libre)").defineInRange("retraso", 0.6, 0.0, 1.0);
-        SHADER = b.comment("Filtro de lente, grano y vineta").define("filtro", true);
+        SHADER = b.comment("Filtro de camara: lente, color, grano, niebla, resplandor y desenfoque").define("filtro", true);
+        BLOOM = b.comment("Resplandor de las luces").defineInRange("resplandor", 0.6, 0.0, 2.0);
+        FOG = b.comment("Aire cargado: lo lejano se oscurece").defineInRange("niebla", 0.5, 0.0, 3.0);
+        MOTION_BLUR = b.comment("Desenfoque al girar la camara").defineInRange("desenfoque", 0.6, 0.0, 2.0);
+        SHARPEN = b.comment("Nitidez artificial de camara").defineInRange("nitidez", 0.35, 0.0, 1.5);
+        STAMP = b.comment("Fecha, hora y nombre en la esquina").define("sello", true);
         FREE_AIM = b.comment("Punteria libre con armas de TACZ, arco y ballesta: el arma se mueve dentro de una zona y la camara la sigue")
                 .define("punteria_libre", true);
         AIM_ZONE = b.comment("Tamano horizontal de la zona libre, en grados").defineInRange("zona_libre", 14.0, 0.0, 30.0);
