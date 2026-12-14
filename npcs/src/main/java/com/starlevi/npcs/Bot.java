@@ -89,6 +89,7 @@ final class Bot {
     private int searchTimer;
 
     long respawnAt = -1;
+    long giveUpAt = -1;
 
     Bot(UUID id, ServerPlayer p) {
         this.id = id;
@@ -209,7 +210,7 @@ final class Bot {
     }
 
     boolean isEnemy(LivingEntity o) {
-        if (o == p || !o.isAlive() || o.isSpectator()) return false;
+        if (o == p || !o.isAlive() || o.isSpectator() || Visceral.isDying(o)) return false;
         if (o instanceof Player pl && (pl.isCreative() || pl.isSpectator())) return false;
         return !p.isAlliedTo(o);
     }

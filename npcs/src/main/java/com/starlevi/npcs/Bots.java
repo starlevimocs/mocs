@@ -306,6 +306,22 @@ public final class Bots {
                 continue;
             }
             b.respawnAt = -1;
+            // Tirado por Visceral: no se mueve ni dispara, y al ratito "elige reaparecer"
+            if (Visceral.isDying(p)) {
+                if (b.giveUpAt < 0) b.giveUpAt = now + 15 + RND.nextInt(25);
+                p.zza = 0;
+                p.xxa = 0;
+                p.setJumping(false);
+                p.setSprinting(false);
+                p.setShiftKeyDown(false);
+                if (now >= b.giveUpAt) Visceral.giveUp(p);
+                try {
+                    p.doTick();
+                } catch (Exception ignored) {
+                }
+                continue;
+            }
+            b.giveUpAt = -1;
             try {
                 if (!paused) {
                     b.tick(now);
