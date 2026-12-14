@@ -167,6 +167,7 @@ public class Preview {
 
     private static Color base(String ground, int s) {
         if (ground == null) return Color.MAGENTA;
+        if (ground.equals("arena:dirt")) return new Color(0x6fa04a);
         if (ground.contains("grass_block")) {
             int v = Math.min(9, Math.max(0, s));
             return new Color(70 + v * 8, 140 + v * 6, 60 + v * 3);

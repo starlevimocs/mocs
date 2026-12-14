@@ -101,7 +101,7 @@ public final class ArenaBlocks {
     private static int light(String cls, BlockState state) {
         int level = switch (cls) {
             case "FluorescentLightBlock", "CeilingLight" -> 15;
-            case "ThinFluorescentLightBlock", "LampBlock" -> 14;
+            case "ThinFluorescentLightBlock" -> 14;
             case "TinyFluorescentLightBlock" -> 12;
             case "EmergencyLightBlock" -> 8;
             default -> 0;

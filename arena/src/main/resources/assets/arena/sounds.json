@@ -1,0 +1,29 @@
+{
+  "light_blink": {
+    "sounds": [
+      "arena:light_blink/light_blink1",
+      "arena:light_blink/light_blink2",
+      "arena:light_blink/light_blink3",
+      "arena:light_blink/light_blink4",
+      "arena:light_blink/light_blink5",
+      "arena:light_blink/light_blink6",
+      "arena:light_blink/light_blink7",
+      "arena:light_blink/light_blink8"
+    ]
+  },
+  "lights_out": {
+    "sounds": [
+      "arena:lights_out"
+    ]
+  },
+  "lights_on": {
+    "sounds": [
+      "arena:lights_on"
+    ]
+  },
+  "emergency_alarm": {
+    "sounds": [
+      "arena:emergency_light_alarm"
+    ]
+  }
+}

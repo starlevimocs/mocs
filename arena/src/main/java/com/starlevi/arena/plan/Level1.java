@@ -28,16 +28,32 @@ public class Level1 extends Zone {
     }
 
     @Override
+    String[] props() {
+        return new String[]{"sa_decor:dirty_props", "sa_decor:garbage_props", "sa_decor:paper_props"};
+    }
+
+    @Override
     protected void generate() {
         int n = 16;
         boolean[][] skip = new boolean[n][n];
+        boolean hall = rnd.nextBoolean();
+        // La nave gigante del mod (48 x 80) o una sala de columnas y un deposito
+        int hx = 1 + rnd.nextInt(n - 7), hz = 1 + rnd.nextInt(n - 11);
         int px = 2 + rnd.nextInt(4), pz = 2 + rnd.nextInt(10);
         int sx = 9 + rnd.nextInt(4), sz = 2 + rnd.nextInt(11);
-        mark(skip, px, pz, 3);
-        mark(skip, sx, sz, 2);
+        if (hall) {
+            for (int a = hx; a < hx + 6; a++) for (int b = hz; b < hz + 10; b++) skip[a][b] = true;
+        } else {
+            mark(skip, px, pz, 3);
+            mark(skip, sx, sz, 2);
+        }
         Maze maze = new Maze(n, rnd, 0.35, skip);
-        openAround(maze, px, pz, 3);
-        openAround(maze, sx, sz, 2);
+        if (hall) {
+            openRect(maze, hx, hz, 6, 10);
+        } else {
+            openAround(maze, px, pz, 3);
+            openAround(maze, sx, sz, 2);
+        }
         for (int cx = 0; cx < n; cx++) {
             for (int cz = 0; cz < n; cz++) {
                 if (skip[cx][cz]) continue;
@@ -47,17 +63,39 @@ public class Level1 extends Zone {
                 stamp("level1/" + fam + "room_" + (1 + rnd.nextInt(variants)), cx * 8, 0, cz * 8, (Integer) r[1]);
             }
         }
-        stamp("level1/pillars", px * 8, -1, pz * 8, 0);
-        stamp("level1/storage", sx * 8, -1, sz * 8, 0);
-        // Entradas al deposito por cada lado
-        for (int i = 0; i < 2; i++) {
-            doorway(sx * 8, sz * 8 + i * 8 + 3, true);
-            doorway(sx * 8 + 15, sz * 8 + i * 8 + 3, true);
-            doorway(sx * 8 + i * 8 + 3, sz * 8, false);
-            doorway(sx * 8 + i * 8 + 3, sz * 8 + 15, false);
+        if (hall) {
+            stamp("level1/megaroom1", hx * 8, -1, hz * 8, 0);
+            stamp("level1/light" + (1 + rnd.nextInt(6)), hx * 8, -1, hz * 8, 0);
+            for (int i = 0; i < 10; i++) {
+                doorway(hx * 8, hz * 8 + i * 8 + 3, true);
+                doorway(hx * 8 + 47, hz * 8 + i * 8 + 3, true);
+            }
+            for (int i = 0; i < 6; i++) {
+                doorway(hx * 8 + i * 8 + 3, hz * 8, false);
+                doorway(hx * 8 + i * 8 + 3, hz * 8 + 79, false);
+            }
+        } else {
+            stamp("level1/pillars", px * 8, -1, pz * 8, 0);
+            stamp("level1/storage", sx * 8, -1, sz * 8, 0);
+            for (int i = 0; i < 2; i++) {
+                doorway(sx * 8, sz * 8 + i * 8 + 3, true);
+                doorway(sx * 8 + 15, sz * 8 + i * 8 + 3, true);
+                doorway(sx * 8 + i * 8 + 3, sz * 8, false);
+                doorway(sx * 8 + i * 8 + 3, sz * 8 + 15, false);
+            }
         }
         closeBorder();
-        collectSpots(4);
+    }
+
+    static void openRect(Maze maze, int x, int z, int w, int h) {
+        for (int i = 0; i < h; i++) {
+            if (x > 0) maze.open(new int[]{x - 1, z + i, x, z + i});
+            if (x + w < maze.n) maze.open(new int[]{x + w - 1, z + i, x + w, z + i});
+        }
+        for (int i = 0; i < w; i++) {
+            if (z > 0) maze.open(new int[]{x + i, z - 1, x + i, z});
+            if (z + h < maze.n) maze.open(new int[]{x + i, z + h - 1, x + i, z + h});
+        }
     }
 
     static void mark(boolean[][] skip, int x, int z, int size) {

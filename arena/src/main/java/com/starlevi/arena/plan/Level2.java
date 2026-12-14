@@ -49,15 +49,29 @@ public class Level2 extends Zone {
             }
         }
         updateSurface();
-        // Contenedores solo en las esquinas de los cruces, asi no tapan el tunel
+    }
+
+    @Override
+    String[] props() {
+        return new String[]{"sa_decor:dirty_props", "sa_decor:garbage_props"};
+    }
+
+    @Override
+    int propCount() {
+        return 0; // los tuneles son de un bloque: nada en el piso
+    }
+
+    /** Contenedores solo en las esquinas de los cruces, asi no tapan el tunel. */
+    @Override
+    void findSpots() {
         spots.clear();
-        for (int cx = 0; cx < n; cx++) {
-            for (int cz = 0; cz < n; cz++) {
+        for (int cx = 0; cx < 8; cx++) {
+            for (int cz = 0; cz < 8; cz++) {
                 int c0 = cx * 16 + 8, c1 = cz * 16 + 8;
                 int[][] corners = {{-1, -1, 2}, {2, -1, 2}, {-1, 2, 0}, {2, 2, 0}};
                 for (int[] k : corners) {
                     int x = c0 + k[0], z = c1 + k[1];
-                    if (walkable(x, z) && solid(x, 1, z + (k[1] < 0 ? -1 : 1))) spots.add(new Spot(x, 1, z, k[2]));
+                    if (walkable(x, z) && solid(x, 1, z + (k[1] < 0 ? -1 : 1)) && !nearOpening(x, z)) spots.add(new Spot(x, 1, z, k[2]));
                 }
             }
         }

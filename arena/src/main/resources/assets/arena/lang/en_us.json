@@ -73,5 +73,9 @@
  "block.arena.double_sided_shelf": "Double sided shelf",
  "block.arena.one_sided_shelf": "One sided shelf",
  "block.arena.pavement": "Pavement",
- "itemGroup.arena": "Arena (Backrooms)"
+ "itemGroup.arena": "Arena (Backrooms)",
+ "subtitles.arena.light_blink": "Parpadea una luz",
+ "subtitles.arena.lights_out": "Se cortan las luces",
+ "subtitles.arena.lights_on": "Vuelven las luces",
+ "subtitles.arena.emergency_alarm": "Alarma de emergencia"
 }

@@ -26,6 +26,11 @@ public class Level0 extends Zone {
     }
 
     @Override
+    String[] props() {
+        return new String[]{"sa_decor:paper_props", "sa_decor:dirty_props"};
+    }
+
+    @Override
     protected void generate() {
         int n = 8;
         boolean[][] mega = new boolean[n][n];
@@ -52,7 +57,7 @@ public class Level0 extends Zone {
                 room(cx * 16, cz * 16, w);
             }
         }
-        String megaName = "level0/megaroom" + (1 + rnd.nextInt(2));
+        String megaName = "level0/megaroom" + new int[]{1, 2, 4, 5}[rnd.nextInt(4)];
         stamp(megaName, mx * 16, -2, mz * 16, rnd.nextInt(4));
         // Puertas en el contorno de la sala gigante donde el laberinto conecta
         for (int i = 0; i < 3; i++) {
@@ -78,7 +83,6 @@ public class Level0 extends Zone {
         }
         for (int x = 0; x < L; x++) for (int z = 0; z < L; z++) if (get(x, 0, z) == null) set(x, 0, z, floor());
         updateSurface();
-        collectSpots(5);
     }
 
     private void room(int x0, int z0, int walls) {

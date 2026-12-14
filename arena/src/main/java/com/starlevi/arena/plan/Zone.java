@@ -15,7 +15,7 @@ import java.util.Random;
  */
 public abstract class Zone {
     public static final int L = 128;
-    public static final int Y_MIN = -8, Y_MAX = 96;
+    public static final int Y_MIN = -8, Y_MAX = 110;
     static final int YS = Y_MAX - Y_MIN + 1;
 
     public enum Frame { CORNER, EDGE, CENTER }
@@ -218,6 +218,9 @@ public abstract class Zone {
             carve(o);
         }
         updateSurface();
+        decorate();
+        updateSurface();
+        findSpots();
     }
 
     record Opening(int x, int z, int dx, int dz) {
@@ -307,11 +310,42 @@ public abstract class Zone {
         }
     }
 
-    private boolean nearOpening(int x, int z) {
+    boolean nearOpening(int x, int z) {
         for (Opening o : openings()) {
             if (Math.abs(x - o.x) <= 9 && Math.abs(z - o.z) <= 9) return true;
         }
         return false;
+    }
+
+    /** Lugares para contenedores; las zonas con pasillos angostos lo cambian. */
+    void findSpots() {
+        collectSpots(4);
+    }
+
+    /** Detalles de Survivor Arsenal que tira la zona (papeles, vidrios...). Vacio = ninguno. */
+    String[] props() {
+        return new String[]{"sa_decor:paper_props", "sa_decor:dirty_props"};
+    }
+
+    int propCount() {
+        return 45;
+    }
+
+    /** Papeles, basura y vidrios rotos pegados a las paredes, sin tapar pasos. */
+    void decorate() {
+        String[] props = props();
+        if (props.length == 0) return;
+        int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (int i = 0, tries = 0; i < propCount() && tries < propCount() * 40; tries++) {
+            int x = 2 + rnd.nextInt(L - 4), z = 2 + rnd.nextInt(L - 4);
+            if (!walkable(x, z) || nearOpening(x, z)) continue;
+            int y = surface[x][z] + 1;
+            boolean againstWall = false;
+            for (int[] d : dirs) againstWall |= solid(x + d[0], y, z + d[1]) && solid(x + d[0], y + 1, z + d[1]);
+            if (!againstWall) continue;
+            set(x, y, z, props[rnd.nextInt(props.length)] + "[variant=" + rnd.nextInt(16) + "]|minecraft:air", rnd.nextInt(4));
+            i++;
+        }
     }
 
     /** Lampara opcional y luz invisible. */

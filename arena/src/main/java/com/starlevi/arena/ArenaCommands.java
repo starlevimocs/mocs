@@ -20,6 +20,9 @@ import net.minecraftforge.event.RegisterCommandsEvent;
  * /arena spawn <n>          lleva a un punto de aparicion
  * /arena loot               vuelve a llenar todos los contenedores
  * /arena info               semilla y cantidades
+ * /arena zonas              las 9 casillas numeradas
+ * /arena luces apagar|encender <0-9>   apagon o luces por casilla (0 = todas)
+ * /arena luces parpadeo <true|false>   parpadeos sueltos con sonido
  */
 public final class ArenaCommands {
     private ArenaCommands() {
@@ -37,7 +40,23 @@ public final class ArenaCommands {
                         .then(Commands.argument("numero", IntegerArgumentType.integer(1, 32))
                                 .executes(c -> goSpawn(c, IntegerArgumentType.getInteger(c, "numero")))))
                 .then(Commands.literal("loot").executes(ArenaCommands::refill))
-                .then(Commands.literal("info").executes(ArenaCommands::info)));
+                .then(Commands.literal("info").executes(ArenaCommands::info))
+                .then(Commands.literal("zonas").executes(ArenaCommands::zones))
+                .then(Commands.literal("luces")
+                        .then(Commands.literal("apagar")
+                                .then(Commands.argument("zona", IntegerArgumentType.integer(0, 9))
+                                        .executes(c -> lights(c, IntegerArgumentType.getInteger(c, "zona"), false))))
+                        .then(Commands.literal("encender")
+                                .then(Commands.argument("zona", IntegerArgumentType.integer(0, 9))
+                                        .executes(c -> lights(c, IntegerArgumentType.getInteger(c, "zona"), true))))
+                        .then(Commands.literal("parpadeo")
+                                .then(Commands.argument("activo", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                                        .executes(c -> {
+                                            com.starlevi.arena.world.LightEvents.flicker = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "activo");
+                                            c.getSource().sendSuccess(() -> Component.literal("Parpadeo de luces: "
+                                                    + (com.starlevi.arena.world.LightEvents.flicker ? "activado" : "desactivado")), true);
+                                            return 1;
+                                        })))));
     }
 
     private static ServerLevel arena(CommandContext<CommandSourceStack> c) {
@@ -95,6 +114,28 @@ public final class ArenaCommands {
         if (level == null) return 0;
         int n = ArenaBuilder.refill(level);
         c.getSource().sendSuccess(() -> Component.literal("Loot renovado en " + n + " contenedores."), true);
+        return 1;
+    }
+
+    private static int zones(CommandContext<CommandSourceStack> c) {
+        StringBuilder sb = new StringBuilder("Casillas (0 = todas):");
+        for (int i = 0; i < 9; i++) {
+            sb.append("\n ").append(i + 1).append(". ").append(com.starlevi.arena.plan.ArenaMap.ZONE_NAMES[i])
+                    .append(com.starlevi.arena.world.LightEvents.isDark(i) ? " (apagada)" : "");
+        }
+        String text = sb.toString();
+        c.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static int lights(CommandContext<CommandSourceStack> c, int zone, boolean on) {
+        ServerLevel level = arena(c);
+        if (level == null) return 0;
+        for (int i = 0; i < 9; i++) {
+            if (zone == 0 || zone == i + 1) com.starlevi.arena.world.LightEvents.setZone(level, i, on);
+        }
+        String what = zone == 0 ? "todo el mapa" : com.starlevi.arena.plan.ArenaMap.ZONE_NAMES[zone - 1];
+        c.getSource().sendSuccess(() -> Component.literal((on ? "Luces encendidas en " : "Apagon en ") + what), true);
         return 1;
     }
 

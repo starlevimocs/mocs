@@ -13,6 +13,9 @@ import java.util.Map;
 public final class ArenaMap {
     public static final int SIZE = Zone.L * 3;
     public static final String[] TIER_NAMES = {"bajo", "medio", "alto", "elite"};
+    /** Nombre de cada casilla, numeradas de 1 a 9 de izquierda a derecha y de arriba abajo. */
+    public static final String[] ZONE_NAMES = {"Nivel 2", "Nivel 0 (oeste)", "Nivel 0 (este)", "Campo de Pasto (norte)",
+            "Poolrooms (centro)", "Nivel 324", "Campo de Pasto (sur)", "Nivel 1 (oeste)", "Nivel 1 (este)"};
 
     public final long seed;
     public final Zone[] zones = new Zone[9];
@@ -21,15 +24,15 @@ public final class ArenaMap {
 
     public ArenaMap(long seed) {
         this.seed = seed;
-        place(0, 0, new GrassField(), Zone.Frame.CORNER, 0);
+        place(0, 0, new Level2(), Zone.Frame.CORNER, 0);
         place(1, 0, new Level0(), Zone.Frame.EDGE, 0);
-        place(2, 0, new Level2(), Zone.Frame.CORNER, 1);
+        place(2, 0, new Level0(), Zone.Frame.CORNER, 1);
         place(2, 1, new Level324(), Zone.Frame.EDGE, 1);
-        place(2, 2, new Rooms(Rooms.Theme.HOSPITAL), Zone.Frame.CORNER, 2);
-        place(1, 2, new Poolrooms(), Zone.Frame.EDGE, 2);
-        place(0, 2, new Rooms(Rooms.Theme.MILITARY), Zone.Frame.CORNER, 3);
-        place(0, 1, new Level1(), Zone.Frame.EDGE, 3);
-        place(1, 1, new CenterHall(), Zone.Frame.CENTER, 0);
+        place(2, 2, new Level1(), Zone.Frame.CORNER, 2);
+        place(1, 2, new Level1(), Zone.Frame.EDGE, 2);
+        place(0, 2, new InfGrass(), Zone.Frame.CORNER, 3);
+        place(0, 1, new InfGrass(), Zone.Frame.EDGE, 3);
+        place(1, 1, new Poolrooms(6, 6), Zone.Frame.CENTER, 0);
         for (int i = 0; i < 9; i++) {
             zones[i].build(seed * 31 + i);
         }

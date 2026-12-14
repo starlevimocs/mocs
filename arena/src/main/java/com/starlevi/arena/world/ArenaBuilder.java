@@ -69,6 +69,7 @@ public final class ArenaBuilder {
         final int clearTop;
         final Map<String, BlockState> states = new HashMap<>();
         int zone, column, lastPercent = -1;
+        final java.util.List<long[]> lights = new java.util.ArrayList<>();
 
         Job(ServerLevel level, ArenaMap map, Consumer<Component> report) {
             this.level = level;
@@ -94,6 +95,13 @@ public final class ArenaBuilder {
                         if (!have.isAir()) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), FLAGS);
                     } else if (have != want) {
                         level.setBlock(pos, want, FLAGS);
+                    }
+                    if (want != null && isLight(want)) {
+                        int original = want.getBlock() == net.minecraft.world.level.block.Blocks.LIGHT
+                                ? want.getValue(net.minecraft.world.level.block.LightBlock.LEVEL) : 0;
+                        if (original > 0 || want.getBlock() != net.minecraft.world.level.block.Blocks.LIGHT) {
+                            lights.add(new long[]{pos.asLong(), zoneIndex(z), original});
+                        }
                     }
                     work++;
                 }
@@ -152,14 +160,43 @@ public final class ArenaBuilder {
             }
             for (int[] s : map.spawns) data.spawns.add(ORIGIN.offset(s[0], s[1], s[2]));
             data.center = ORIGIN.offset(ArenaMap.SIZE / 2, 1, ArenaMap.SIZE / 2);
+            data.lightPos = new long[lights.size()];
+            data.lightZone = new byte[lights.size()];
+            data.lightLevel = new byte[lights.size()];
+            for (int i = 0; i < lights.size(); i++) {
+                data.lightPos[i] = lights.get(i)[0];
+                data.lightZone[i] = (byte) lights.get(i)[1];
+                data.lightLevel[i] = (byte) lights.get(i)[2];
+            }
             data.seed = map.seed;
             data.generated = true;
             data.top = Zone.Y_MAX;
             data.setDirty();
             int total = placed;
-            report.accept(Component.literal("Arena lista: " + total + " contenedores y " + data.spawns.size()
-                    + " apariciones. Usa /arena ir o /arena spawn <n>."));
+            LightEvents.reset();
+            report.accept(Component.literal("Arena lista: " + total + " contenedores, " + data.spawns.size()
+                    + " apariciones y " + data.lightPos.length + " luces. Usa /arena ir o /arena spawn <n>."));
         }
+    }
+
+    /** Luces que se pueden apagar: las del mod (con apagon) y las invisibles con nivel. */
+    public static boolean isLight(BlockState s) {
+        if (s.getBlock() == net.minecraft.world.level.block.Blocks.LIGHT) return true;
+        for (net.minecraft.world.level.block.state.properties.Property<?> p : s.getProperties()) {
+            if (p.getName().equals("blackout")) return true;
+        }
+        return false;
+    }
+
+    private static int zoneIndex(Zone z) {
+        return (z.originZ / Zone.L) * 3 + z.originX / Zone.L;
+    }
+
+    /** Casilla del mapa (0 a 8) de una posicion, o -1 si esta afuera. */
+    public static int zoneAt(BlockPos pos) {
+        int x = pos.getX() - ORIGIN.getX(), z = pos.getZ() - ORIGIN.getZ();
+        if (x < 0 || z < 0 || x >= ArenaMap.SIZE || z >= ArenaMap.SIZE) return -1;
+        return (z / Zone.L) * 3 + x / Zone.L;
     }
 
     private static String kindName(int kind) {

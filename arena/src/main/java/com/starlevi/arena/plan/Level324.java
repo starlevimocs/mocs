@@ -56,18 +56,28 @@ public class Level324 extends Zone {
         stamp("level324/gas_station", SX, -66, SZ, 0);
         // Postes de luz sobre la ruta
         for (int x = 9; x < L - 4; x += 21) stamp("inf_grass/utility_pole", x, 1, 29, 0);
-        // Autos abandonados con caja de colision invisible
-        String[] cars = {"doomsday_decoration:discardbluecar_1", "doomsday_decoration:discardgreycar_1",
-                "doomsday_decoration:discardredcar_1", "doomsday_decoration:discardwhitecar_1", "doomsday_decoration:discardpolicecar_1"};
-        for (int i = 0, tries = 0; i < 9 && tries < 80; tries++) {
+        // Autos de Survivor Arsenal (un solo bloque con su colision), estacionados o abandonados
+        String[] cars = {"sa_decor:sedan", "sa_decor:broken_sedan", "sa_decor:destroyed_sedan", "sa_decor:police_car",
+                "sa_decor:broken_police_car", "sa_decor:pickup", "sa_decor:broken_pickup", "sa_decor:destroyed_van", "sa_decor:broken_van"};
+        for (int i = 0, tries = 0; i < 12 && tries < 150; tries++) {
             int x = 6 + rnd.nextInt(L - 12), z = 6 + rnd.nextInt(L - 12);
-            if (inStation(x, z, 4) || !areaClear(x - 2, z - 2, x + 2, z + 2)) continue;
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) fill(x + dx, 1, z + dz, x + dx, 2, z + dz, "minecraft:barrier");
+            if (inStation(x, z, 5) || !areaClear(x - 3, z - 3, x + 3, z + 3) || nearOpening(x, z)) continue;
             set(x, 1, z, cars[rnd.nextInt(cars.length)] + "|minecraft:air", rnd.nextInt(4));
+            // Reserva el lugar para que no se ponga nada encima ni al lado
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (dx != 0 || dz != 0) set(x + dx, 3, z + dz, "minecraft:light[level=0]");
             i++;
         }
         updateSurface();
-        collectSpots(5);
+    }
+
+    @Override
+    String[] props() {
+        return new String[]{"sa_decor:garbage_props", "sa_decor:paper_props", "sa_decor:broken_glass"};
+    }
+
+    @Override
+    int propCount() {
+        return 70;
     }
 
     private boolean areaClear(int x1, int z1, int x2, int z2) {

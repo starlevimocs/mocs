@@ -24,6 +24,10 @@ public class ArenaData extends SavedData {
     public final List<Chest> chests = new ArrayList<>();
     public final List<BlockPos> spawns = new ArrayList<>();
     public BlockPos center = BlockPos.ZERO;
+    /** Luces del mapa: posicion, casilla (0 a 8) y nivel original (para las luces invisibles). */
+    public long[] lightPos = new long[0];
+    public byte[] lightZone = new byte[0];
+    public byte[] lightLevel = new byte[0];
 
     public static ArenaData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(ArenaData::load, ArenaData::new, "arena");
@@ -39,6 +43,9 @@ public class ArenaData extends SavedData {
             CompoundTag c = (CompoundTag) t;
             data.chests.add(new Chest(NbtUtils.readBlockPos(c.getCompound("pos")), new ResourceLocation(c.getString("table"))));
         }
+        data.lightPos = tag.getLongArray("lightPos");
+        data.lightZone = tag.getByteArray("lightZone");
+        data.lightLevel = tag.getByteArray("lightLevel");
         for (Tag t : tag.getList("spawns", Tag.TAG_COMPOUND)) {
             data.spawns.add(NbtUtils.readBlockPos((CompoundTag) t));
         }
@@ -64,6 +71,9 @@ public class ArenaData extends SavedData {
             spawnList.add(NbtUtils.writeBlockPos(pos));
         }
         tag.put("spawns", spawnList);
+        tag.putLongArray("lightPos", lightPos);
+        tag.putByteArray("lightZone", lightZone);
+        tag.putByteArray("lightLevel", lightLevel);
         return tag;
     }
 }

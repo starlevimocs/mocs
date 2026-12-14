@@ -10,8 +10,18 @@ import java.util.List;
 public class Poolrooms extends Zone {
     private static final String[] MEGA = {"16x16", "16x24", "16x32", "24x24", "24x32", "32x32"};
 
-    public Poolrooms() {
+    private final int hallX, hallZ;
+
+    /** El gran salon de entrada va en la celda (hallX, hallZ) de la grilla de 16 x 16. */
+    public Poolrooms(int hallX, int hallZ) {
         super(6);
+        this.hallX = hallX;
+        this.hallZ = hallZ;
+    }
+
+    @Override
+    String[] props() {
+        return new String[0]; // las piletas estan limpias
     }
 
     @Override public String name() { return "Poolrooms"; }
@@ -37,8 +47,8 @@ public class Poolrooms extends Zone {
         boolean[][] skip = new boolean[n][n];
         List<int[]> rooms = new ArrayList<>();
         // El gran salon de entrada (32 x 32) en el medio
-        rooms.add(new int[]{6, 5, 4, 4, -1});
-        Level1.mark(skip, 6, 5, 4);
+        rooms.add(new int[]{hallX, hallZ, 4, 4, -1});
+        Level1.mark(skip, hallX, hallZ, 4);
         // Salas gigantes, separadas por al menos una celda
         for (int tries = 0; tries < 60 && rooms.size() < 6; tries++) {
             int type = rnd.nextInt(MEGA.length);
@@ -102,7 +112,6 @@ public class Poolrooms extends Zone {
             }
         }
         updateSurface();
-        collectSpots(4);
     }
 
     /** Hay pasarelas elevadas y agua poco profunda: se busca el piso firme desde arriba. */

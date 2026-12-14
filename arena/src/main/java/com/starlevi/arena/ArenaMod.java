@@ -12,6 +12,7 @@ public class ArenaMod {
 
     public ArenaMod() {
         ArenaBlocks.register(FMLJavaModLoadingContext.get().getModEventBus());
+        ArenaSounds.register(FMLJavaModLoadingContext.get().getModEventBus());
         MinecraftForge.EVENT_BUS.addListener(ArenaCommands::register);
     }
 }
