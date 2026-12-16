@@ -33,20 +33,16 @@ def _preparar_imagen(im, pixelado):
 
 
 def grupos(malla, escala=1.0, z_arriba=False):
-    """[(nombre, pos[n,3,3], uv[n,3,2], clave_textura)] ya escalados y con Y arriba."""
-    r, usados = [], {}
-    for pos, uv, tex, pieza in sorted(malla.todo(), key=lambda b: (b[3], str(b[2]))):
+    """[(nombre, pos[n,3,3], uv[n,3,2], clave_textura)] ya escalados y con Y arriba.
+
+    Las piezas se llaman Pieza1, Pieza2... para no arrastrar nombres del mod.
+    """
+    r = []
+    for i, (pos, uv, tex, _) in enumerate(sorted(malla.todo(), key=lambda b: (b[3], str(b[2]))), 1):
         p = pos * escala
         if z_arriba:
             p = p[..., [0, 2, 1]] * np.array([1, 1, -1])
-        base = nombre_seguro(pieza)
-        nombre = base if base not in usados else f"{base}_{nombre_seguro(str(tex))}"
-        k = 2
-        while nombre in usados:
-            nombre = f"{base}_{k}"
-            k += 1
-        usados[nombre] = True
-        r.append((nombre, p, uv, tex))
+        r.append((f"Pieza{i}", p, uv, tex))
     return r
 
 
@@ -116,7 +112,7 @@ def exportar_glb(malla, ruta, escala=1.0, z_arriba=False, pixelado=False):
         im.save(b, "PNG")
         imagenes.append({"bufferView": vista(b.getvalue()), "mimeType": "image/png"})
         alfa = np.asarray(im)[..., 3]
-        mat = {"name": nombre_seguro(str(k)), "doubleSided": True,
+        mat = {"name": f"Material{len(materiales) + 1}", "doubleSided": True,
                "pbrMetallicRoughness": {"baseColorTexture": {"index": len(materiales)},
                                         "metallicFactor": 0.0, "roughnessFactor": 1.0}}
         if alfa.min() < 250:
@@ -185,6 +181,15 @@ def exportar_obj(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=Fa
             f.write(f"newmtl {nombres_tex[k]}\nKd 1 1 1\nmap_Kd {nombres_tex[k]}.png\n\n")
 
 
+def siguiente_numero(carpeta):
+    """El número que sigue a los .glb numerados que ya hay en la carpeta."""
+    try:
+        hechos = [int(f[:-4]) for f in os.listdir(carpeta) if f.endswith(".glb") and f[:-4].isdigit()]
+    except OSError:
+        hechos = []
+    return max(hechos, default=0) + 1
+
+
 def exportar(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=False, excluidas=()):
     """Escribe solo carpeta/nombre.glb, con las texturas adentro. Devuelve los avisos."""
     if excluidas:
@@ -192,7 +197,7 @@ def exportar(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=False,
     if not malla.triangulos():
         raise ValueError("No quedó ninguna pieza para exportar.")
     os.makedirs(carpeta, exist_ok=True)
-    gs = exportar_glb(malla, os.path.join(carpeta, nombre_seguro(nombre) + ".glb"), escala, z_arriba, pixelado)
+    gs = exportar_glb(malla, os.path.join(carpeta, str(nombre) + ".glb"), escala, z_arriba, pixelado)
     avisos = list(dict.fromkeys(malla.avisos))
     for n, pos, _, _ in gs:
         if len(pos) > LIMITE_TRIANGULOS:

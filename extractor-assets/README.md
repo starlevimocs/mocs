@@ -11,7 +11,8 @@ Abre mods de Minecraft y Project Zomboid, lista todo lo que traen y exporta mode
    - Clic en una pieza la resalta; doble clic la incluye o la excluye de la exportación.
    - Doble clic en una textura del panel la aplica (por ejemplo, las variantes de una prenda).
 4. **Exportar seleccionados** o **EXTRAER TODO**. Los modelos salen en `modelos/`:
-   - Un solo `<nombre>.glb` por modelo, con las texturas adentro y cada pieza como un MeshPart.
+   - Numerados (`1.glb`, `2.glb`...), sin nombres del mod, con las texturas adentro y cada pieza como un MeshPart.
+     Si la carpeta ya tiene modelos numerados, sigue desde el último.
 5. En Roblox Studio: *File > Import 3D* y elegí el `.glb`.
 
 El programa busca solo el juego base de Project Zomboid instalado por Steam, porque muchos mods

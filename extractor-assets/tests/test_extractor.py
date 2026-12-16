@@ -102,8 +102,13 @@ class Prueba(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(destino, "originales", "fuera.txt")))
         self.assertTrue(os.path.exists(os.path.join(destino, "originales", "assets", "m", "sounds", "grr.ogg")))
         import formatos
-        with open(os.path.join(destino, "modelos", "m_geo_zombie_geo_json.glb"), "rb") as f:
-            self.assertIn("cabeza", formatos.leer_malla(f.read()).piezas())
+        glbs = sorted(os.listdir(os.path.join(destino, "modelos")), key=lambda f: int(f[:-4]))
+        self.assertEqual(glbs, [f"{i}.glb" for i in range(1, len(glbs) + 1)])
+        piezas = set()
+        for g in glbs:
+            with open(os.path.join(destino, "modelos", g), "rb") as f:
+                piezas |= set(formatos.leer_malla(f.read()).piezas())
+        self.assertNotIn("cabeza", piezas)
 
     def test_blockbench_del_repo(self):
         ruta = os.path.join(AQUI, "..", "..", "starnpcs", "src", "main", "resources")

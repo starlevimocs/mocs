@@ -264,15 +264,16 @@ class Mod:
             m = self.malla(item, textura)
             if excluidas is None:
                 excluidas = self.ocultas_iniciales(item, m)
-            nombre = self.nombre_limpio(item)
+            carpeta = os.path.join(destino, "modelos")
+            numero = exportar.siguiente_numero(carpeta)
             if item.tipo == "pz":
                 escala = studs_metro * item.extra["objeto"].escala
             else:
                 escala = studs_bloque
             z = self.z_arriba(item) != bool(girar)
-            avisos = exportar.exportar(m, os.path.join(destino, "modelos"), nombre, escala, z,
+            avisos = exportar.exportar(m, carpeta, numero, escala, z,
                                        pixelado=item.tipo != "pz", excluidas=excluidas)
-            return [f"{nombre}: {a}" for a in avisos]
+            return [f"{numero}.glb ({item.nombre}): {a}" for a in avisos]
         if item.tipo == "sprite":
             ruta = ruta_segura(destino, f"sprites/{item.nombre}.png")
         else:

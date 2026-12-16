@@ -167,7 +167,7 @@ class Formatos(unittest.TestCase):
         np.testing.assert_allclose(hi - lo, [4, 4, 0], atol=1e-5)
         im = next(iter(m2.texturas.values()))
         self.assertEqual(im.getpixel((0, 0)), (0, 200, 0, 255))
-        self.assertEqual(list(m2.piezas()), ["Tapa"])
+        self.assertEqual(list(m2.piezas()), ["Pieza1"])
 
     def test_normales_suaves_en_curvas(self):
         a = np.radians(np.arange(0, 360, 20))
@@ -262,12 +262,17 @@ class Zomboid(unittest.TestCase):
         with tempfile.TemporaryDirectory() as dest:
             self.mod.exportar(self.obj["Auto"], dest)
             carpeta = os.path.join(dest, "modelos")
-            self.assertEqual(os.listdir(carpeta), ["Auto.glb"])
-            with open(os.path.join(carpeta, "Auto.glb"), "rb") as f:
-                self.assertNotIn(b"generator", f.read())
-            with open(os.path.join(carpeta, "Auto.glb"), "rb") as f:
+            self.assertEqual(os.listdir(carpeta), ["1.glb"])
+            with open(os.path.join(carpeta, "1.glb"), "rb") as f:
+                crudo = f.read()
+            self.assertNotIn(b"generator", crudo)
+            for palabra in (b"Auto", b"Body", b"Rotor", b"Piel"):
+                self.assertNotIn(palabra, crudo)
+            self.mod.exportar(self.obj["Saco"], dest)
+            self.assertEqual(sorted(os.listdir(carpeta)), ["1.glb", "2.glb"])
+            with open(os.path.join(carpeta, "1.glb"), "rb") as f:
                 m = formatos.leer_malla(f.read())
-            self.assertEqual(set(m.piezas()), {"Body", "Rotor0"})
+            self.assertEqual(set(m.piezas()), {"Pieza1", "Pieza2"})
             lo, hi = m.caja()
             self.assertAlmostEqual(float(hi[1] - lo[1]), 2 * 0.5 / zomboid.METROS_POR_STUD, places=4)
 
