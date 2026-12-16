@@ -59,6 +59,7 @@ class Prueba(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls.mod.cerrar()
         cls.tmp.cleanup()
 
     def uno(self, tipo):

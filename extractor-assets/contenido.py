@@ -91,6 +91,9 @@ class Mod:
         self._packs = {}
         self.items = self._listar()
 
+    def cerrar(self):
+        self.f.cerrar()
+
     # -------- índice
     def _listar(self):
         items = []

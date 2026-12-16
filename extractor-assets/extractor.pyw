@@ -96,7 +96,10 @@ class App:
         self.estado.set("Leyendo el mod...")
         self.raiz.update()
         try:
-            self.mod = contenido.Mod(ruta, self.vanilla)
+            nuevo = contenido.Mod(ruta, self.vanilla)
+            if self.mod:
+                self.mod.cerrar()
+            self.mod = nuevo
         except Exception as e:
             messagebox.showerror("No pude abrir el mod", str(e))
             return
@@ -321,6 +324,7 @@ def autoprueba(ruta_salida):
     app.mod.exportar(modelo, tmp)
     raiz.update()
     raiz.destroy()
+    app.mod.cerrar()
     ok = any(f.endswith(".obj") for _, _, fs in os.walk(tmp) for f in fs)
     shutil.rmtree(tmp, ignore_errors=True)
     with open(ruta_salida, "w") as f:

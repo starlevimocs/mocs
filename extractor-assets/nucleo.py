@@ -32,6 +32,10 @@ class Fuente:
                 if not n.endswith("/"):
                     self.archivos[n.lower()] = n
 
+    def cerrar(self):
+        if self.zip:
+            self.zip.close()
+
     def leer(self, clave):
         real = self.archivos[clave.lower()]
         if self.zip:
