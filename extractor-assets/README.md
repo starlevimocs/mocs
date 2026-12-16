@@ -5,29 +5,45 @@ Abre mods de Minecraft y Project Zomboid, lista todo lo que traen y exporta mode
 ## Uso
 
 1. Abrí `ExtractorAssets.exe`.
-2. **Abrir mod** (`.jar` / `.zip`) o **Abrir carpeta**. Los mods de Zomboid del Workshop suelen estar en
-   `Steam\steamapps\workshop\content\108600`.
-3. Elegí elementos y tocá **Exportar seleccionados**, o **EXTRAER TODO**.
-4. En Roblox Studio: *File > Import 3D* y elegí el `.obj` o `.fbx`.
+2. **Abrir mod** (`.jar` / `.zip`), **Abrir carpeta** o **Mods de Zomboid instalados** (busca solo los del Workshop).
+3. Elegí un modelo: se ve en 3D con su textura. A la derecha aparece todo lo que lo forma
+   (script, malla, texturas, ítems que lo usan, ícono) y la lista de piezas.
+   - Clic en una pieza la resalta; doble clic la incluye o la excluye de la exportación.
+   - Doble clic en una textura del panel la aplica (por ejemplo, las variantes de una prenda).
+4. **Exportar seleccionados** o **EXTRAER TODO**. Cada modelo sale en `modelos/<nombre>/` con:
+   - `<nombre>.glb`: malla con texturas adentro, cada pieza como un MeshPart (recomendado).
+   - `<nombre>.obj` + `.mtl` + `.png`: lo mismo en OBJ.
+   - `info.txt` (tamaño, piezas, triángulos, componentes) y `originales/` (los archivos del mod que lo forman).
+5. En Roblox Studio: *File > Import 3D* y elegí el `.glb`.
 
-## Qué convierte
+El programa busca solo el juego base de Project Zomboid instalado por Steam, porque muchos mods
+usan mallas o texturas del juego. Si no lo encuentra, usá **Juego base de Zomboid**.
 
-- Bloques y objetos de Minecraft (JSON).
-- Criaturas GeckoLib/Bedrock (`.geo.json`), Blockbench (`.bbmodel`) y modelos Java de Forge/Fabric 1.17+.
-- Modelos de Zomboid: `.x` de texto y `.obj` a OBJ; `.fbx` se copia con su textura.
-- Sprites de los `.pack` de Zomboid a PNG.
-- Todo lo demás (sonidos, texturas, datos, animaciones) se extrae tal cual.
+## Qué lee
+
+- **Project Zomboid**: FBX binario, DirectX `.x` (texto, binario y comprimido), OBJ+MTL, glTF/GLB.
+  Une cada malla con su textura según los scripts (`model`, `item`, `vehicle`), la ropa
+  (`clothing/clothingItems/*.xml`) y los paquetes de Viewpoint (`package.properties`).
+  Los vehículos salen completos, con las variantes de animación (rotores girados, desenfoque) desmarcadas.
+- **Minecraft**: bloques y objetos (JSON), criaturas GeckoLib/Bedrock (`.geo.json`), Blockbench (`.bbmodel`)
+  y modelos Java de Forge/Fabric 1.17+.
+- Sprites de los `.pack` de Zomboid a PNG. Todo lo demás (sonidos, texturas, datos) se extrae tal cual.
+
+## Escala
+
+- Minecraft: studs por bloque (4 por defecto).
+- Zomboid: studs por metro (3,57 por defecto, porque 1 stud = 0,28 m), multiplicado por el `scale` del script.
 
 ## Límites
 
-- Las criaturas salen quietas y en piezas separadas; las animaciones no se convierten a Roblox.
+- Las animaciones y los esqueletos no se convierten: los modelos salen quietos, en su pose base.
+- FBX en texto (ASCII) no se lee; el original se extrae igual.
 - Modelos Java con bucles o condiciones, o de versiones 1.16 y anteriores, no se reconstruyen.
-- `.x` binarios y OBJ de Forge no se convierten (el original se extrae igual).
 - Los `.jar` metidos dentro de otro `.jar` no se abren solos.
-- Roblox admite 20.000 triángulos por malla.
+- Roblox admite 20.000 triángulos por malla y texturas de hasta 1024 px; el programa avisa y achica las texturas.
 
 Usá solo assets tuyos o con permiso. Las texturas originales de Minecraft son de Mojang.
 
 ## Desarrollo
 
-`pip install pillow`, `python extractor.pyw`, pruebas con `python -m unittest discover -s tests`.
+`pip install pillow numpy`, `python extractor.pyw`, pruebas con `python -m unittest discover -s tests`.

@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - run: pip install pillow pyinstaller
+      - run: pip install pillow numpy pyinstaller
 
       - name: Pruebas
         run: python -m unittest discover -s tests -v

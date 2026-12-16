@@ -1,7 +1,7 @@
 """Extractor de assets de mods (Minecraft y Project Zomboid) para Roblox."""
-import math
 import os
 import sys
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -9,70 +9,152 @@ from PIL import Image, ImageTk
 
 import contenido
 import nucleo
+import vista
+import zomboid
+
+MARCA_SI, MARCA_NO = "☑", "☐"
 
 
 class App:
     def __init__(self, raiz):
         self.raiz = raiz
         raiz.title("Extractor de assets para Roblox")
-        raiz.geometry("1100x680")
-        raiz.minsize(880, 520)
+        raiz.geometry("1380x800")
+        raiz.minsize(1100, 620)
         self.mod = None
         self.visibles = []
+        self.item = None
+        self.escena = None
         self.malla = None
-        self.imagen = None
-        self.foto = None
+        self.imagen = self.foto = None
+        self.texto = None
         self.texturas_elegidas = {}
-        self.giro, self.inclinacion = 35.0, 25.0
+        self.ocultas = {}
+        self.giradas = set()
+        self.giro, self.inclinacion, self.zoom = 35.0, 22.0, 1.0
+        self.resaltada = None
         self.vanilla = None
+        self.base_pz = None
+        self._pendiente = None
 
-        barra = ttk.Frame(raiz, padding=8)
+        # ---------------- barra superior
+        barra = ttk.Frame(raiz, padding=(8, 8, 8, 4))
         barra.pack(fill="x")
         ttk.Button(barra, text="Abrir mod (.jar / .zip)", command=self.abrir_archivo).pack(side="left")
-        ttk.Button(barra, text="Abrir carpeta de mod", command=self.abrir_carpeta).pack(side="left", padx=6)
-        ttk.Button(barra, text="Minecraft original (opcional)", command=self.elegir_vanilla).pack(side="left")
+        ttk.Button(barra, text="Abrir carpeta de mod", command=self.abrir_carpeta).pack(side="left", padx=4)
+        ttk.Button(barra, text="Mods de Zomboid instalados", command=self.elegir_mod_instalado).pack(side="left", padx=4)
+        ttk.Separator(barra, orient="vertical").pack(side="left", fill="y", padx=6)
+        ttk.Button(barra, text="Juego base de Zomboid", command=self.elegir_base_pz).pack(side="left")
+        ttk.Button(barra, text="Minecraft original", command=self.elegir_vanilla).pack(side="left", padx=4)
         ttk.Button(barra, text="EXTRAER TODO", command=self.extraer_todo).pack(side="right")
 
-        abajo = ttk.Frame(raiz, padding=8)
         self.estado = tk.StringVar(value="Abrí un mod para empezar.")
-        ttk.Label(raiz, textvariable=self.estado, padding=(8, 0, 8, 8), wraplength=1060).pack(side="bottom", anchor="w")
+        ttk.Label(raiz, textvariable=self.estado, padding=(8, 0, 8, 6), wraplength=1340).pack(side="bottom", anchor="w")
+        abajo = ttk.Frame(raiz, padding=(8, 4))
         abajo.pack(side="bottom", fill="x")
-        ttk.Label(abajo, text="Studs por bloque:").pack(side="left")
-        self.escala = tk.StringVar(value="4")
-        ttk.Entry(abajo, textvariable=self.escala, width=6).pack(side="left", padx=4)
-        ttk.Button(abajo, text="Elegir textura para el modelo", command=self.elegir_textura).pack(side="left", padx=8)
+        ttk.Label(abajo, text="Studs por bloque (Minecraft):").pack(side="left")
+        self.escala_mc = tk.StringVar(value="4")
+        ttk.Entry(abajo, textvariable=self.escala_mc, width=5).pack(side="left", padx=(4, 14))
+        ttk.Label(abajo, text="Studs por metro (Zomboid):").pack(side="left")
+        self.escala_pz = tk.StringVar(value="3.57")
+        ttk.Entry(abajo, textvariable=self.escala_pz, width=5).pack(side="left", padx=4)
         ttk.Button(abajo, text="Exportar seleccionados", command=self.exportar).pack(side="right")
 
-        cuerpo = ttk.Frame(raiz, padding=(8, 0))
-        cuerpo.pack(fill="both", expand=True)
-        izq = ttk.Frame(cuerpo, width=440)
-        izq.pack(side="left", fill="y")
-        izq.pack_propagate(False)
+        cuerpo = ttk.PanedWindow(raiz, orient="horizontal")
+        cuerpo.pack(fill="both", expand=True, padx=8)
+
+        # ---------------- lista
+        izq = ttk.Frame(cuerpo)
+        cuerpo.add(izq, weight=0)
         self.categoria = tk.StringVar(value="Todo")
-        self.combo = ttk.Combobox(izq, textvariable=self.categoria, state="readonly", values=["Todo"])
+        self.combo = ttk.Combobox(izq, textvariable=self.categoria, state="readonly", values=["Todo"], width=40)
         self.combo.pack(fill="x")
         self.combo.bind("<<ComboboxSelected>>", lambda _: self.filtrar())
-        ttk.Label(izq, text="Buscar:").pack(anchor="w")
         self.filtro = tk.StringVar()
         self.filtro.trace_add("write", lambda *_: self.filtrar())
-        ttk.Entry(izq, textvariable=self.filtro).pack(fill="x", pady=(0, 4))
+        ttk.Entry(izq, textvariable=self.filtro).pack(fill="x", pady=4)
         marco = ttk.Frame(izq)
         marco.pack(fill="both", expand=True)
-        self.lista = tk.Listbox(marco, selectmode="extended", activestyle="none", exportselection=False)
+        self.lista = tk.Listbox(marco, selectmode="extended", activestyle="none", exportselection=False, width=46)
         sb = ttk.Scrollbar(marco, command=self.lista.yview)
         self.lista.config(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         self.lista.pack(side="left", fill="both", expand=True)
         self.lista.bind("<<ListboxSelect>>", lambda _: self.previsualizar())
 
-        self.lienzo = tk.Canvas(cuerpo, bg="#2b2d31", highlightthickness=0)
-        self.lienzo.pack(side="left", fill="both", expand=True, padx=(8, 0))
+        # ---------------- visor
+        centro = ttk.Frame(cuerpo)
+        cuerpo.add(centro, weight=1)
+        self.lienzo = tk.Canvas(centro, bg="#2b2d31", highlightthickness=0)
+        self.lienzo.pack(fill="both", expand=True)
         self.lienzo.bind("<Configure>", lambda _: self.dibujar())
         self.lienzo.bind("<ButtonPress-1>", lambda e: setattr(self, "raton", (e.x, e.y)))
         self.lienzo.bind("<B1-Motion>", self.arrastrar)
-        self.texto = None
+        self.lienzo.bind("<ButtonRelease-1>", lambda _: self.dibujar())
+        self.lienzo.bind("<MouseWheel>", lambda e: self.acercar(1.1 if e.delta > 0 else 1 / 1.1))
+        self.lienzo.bind("<Button-4>", lambda _: self.acercar(1.1))
+        self.lienzo.bind("<Button-5>", lambda _: self.acercar(1 / 1.1))
+        herramientas = ttk.Frame(centro, padding=(0, 4))
+        herramientas.pack(fill="x")
+        ttk.Button(herramientas, text="Rotar (eje Z ↔ Y)", command=self.girar_ejes).pack(side="left")
+        ttk.Button(herramientas, text="Vista inicial", command=self.vista_inicial).pack(side="left", padx=4)
+        ttk.Label(herramientas, text="Arrastrá para girar, rueda para acercar.").pack(side="left", padx=8)
 
-    # -------- abrir
+        # ---------------- panel derecho
+        der = ttk.Frame(cuerpo, width=380)
+        cuerpo.add(der, weight=0)
+        ttk.Label(der, text="Lo que forma este objeto", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.arbol = ttk.Treeview(der, columns=("texto",), show="tree headings", height=11)
+        self.arbol.heading("#0", text="Parte")
+        self.arbol.heading("texto", text="Archivo / detalle")
+        self.arbol.column("#0", width=110, stretch=False)
+        self.arbol.column("texto", width=260)
+        self.arbol.pack(fill="both", expand=True)
+        self.arbol.bind("<Double-Button-1>", self.usar_componente)
+        ttk.Label(der, text="Doble clic en una textura para aplicarla.", foreground="#666").pack(anchor="w")
+        fila = ttk.Frame(der)
+        fila.pack(fill="x", pady=4)
+        ttk.Button(fila, text="Elegir textura del mod", command=self.elegir_textura).pack(side="left")
+        ttk.Button(fila, text="Imagen del disco", command=self.textura_disco).pack(side="left", padx=4)
+        ttk.Label(der, text="Piezas (clic: resaltar · doble clic: incluir/excluir)",
+                  font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(6, 0))
+        self.piezas = ttk.Treeview(der, columns=("tris",), show="tree headings", height=9)
+        self.piezas.heading("#0", text="Pieza")
+        self.piezas.heading("tris", text="Triángulos")
+        self.piezas.column("#0", width=270)
+        self.piezas.column("tris", width=80, anchor="e")
+        self.piezas.pack(fill="both", expand=True)
+        self.piezas.bind("<<TreeviewSelect>>", self.resaltar)
+        self.piezas.bind("<Double-Button-1>", self.alternar_pieza)
+
+        raiz.after(200, self.detectar_base)
+
+    # ================================================== juego base / abrir
+    def detectar_base(self):
+        def trabajo():
+            try:
+                media, _ = zomboid.buscar_juego_base()
+            except Exception:
+                media = None
+            if media and not self.base_pz:
+                self.base_pz = zomboid.JuegoBase(media)
+                self.raiz.after(0, lambda: self.estado.set(
+                    f"Juego base de Zomboid encontrado: {media}. Abrí un mod para empezar."))
+        threading.Thread(target=trabajo, daemon=True).start()
+
+    def elegir_base_pz(self):
+        ruta = filedialog.askdirectory(title="Carpeta de Project Zomboid (o su carpeta media)")
+        if not ruta:
+            return
+        media = ruta if os.path.isdir(os.path.join(ruta, "models_X")) else os.path.join(ruta, "media")
+        if not os.path.isdir(media):
+            messagebox.showerror("Juego base", "Ahí no está la carpeta media de Project Zomboid.")
+            return
+        self.base_pz = zomboid.JuegoBase(media)
+        if self.mod:
+            self.mod.pz.base = self.base_pz
+        self.estado.set(f"Juego base: {media}. Volvé a abrir el mod para buscar mallas del juego.")
+
     def elegir_vanilla(self):
         ruta = filedialog.askopenfilename(title="client .jar de Minecraft", filetypes=[("JAR", "*.jar")])
         if ruta:
@@ -91,40 +173,65 @@ class App:
         if ruta:
             self.abrir(ruta)
 
+    def elegir_mod_instalado(self):
+        self.estado.set("Buscando mods instalados...")
+        self.raiz.update()
+        mods = zomboid.mods_instalados()
+        if not mods:
+            messagebox.showinfo("Mods", "No encontré mods de Zomboid. Usá 'Abrir carpeta de mod'.")
+            return
+        v = tk.Toplevel(self.raiz)
+        v.title("Mods de Project Zomboid instalados")
+        v.geometry("620x460")
+        v.transient(self.raiz)
+        lb = tk.Listbox(v)
+        lb.pack(fill="both", expand=True, padx=8, pady=8)
+        for nombre, carpeta in mods:
+            lb.insert("end", f"{nombre}    —    {carpeta}")
+
+        def abrir(_=None):
+            if lb.curselection():
+                carpeta = mods[lb.curselection()[0]][1]
+                v.destroy()
+                self.abrir(carpeta)
+
+        lb.bind("<Double-Button-1>", abrir)
+        ttk.Button(v, text="Abrir", command=abrir).pack(pady=(0, 8))
+        self.estado.set(f"{len(mods)} mods encontrados.")
+
     def abrir(self, ruta):
         self.raiz.config(cursor="watch")
         self.estado.set("Leyendo el mod...")
         self.raiz.update()
         try:
-            nuevo = contenido.Mod(ruta, self.vanilla)
-            if self.mod:
-                self.mod.cerrar()
-            self.mod = nuevo
+            nuevo = contenido.Mod(ruta, self.vanilla, self.base_pz)
         except Exception as e:
             messagebox.showerror("No pude abrir el mod", str(e))
             return
         finally:
             self.raiz.config(cursor="")
+        if self.mod:
+            self.mod.cerrar()
+        self.mod = nuevo
         cuenta = {}
         for i in self.mod.items:
             cuenta[i.categoria] = cuenta.get(i.categoria, 0) + 1
         self.combo.config(values=["Todo"] + [f"{c} ({cuenta[c]})" for c in contenido.CATEGORIAS if c in cuenta])
-        self.categoria.set("Todo")
-        self.texturas_elegidas = {}
-        self.malla = self.imagen = self.texto = None
+        self.categoria.set(f"Modelos 3D ({cuenta['Modelos 3D']})" if "Modelos 3D" in cuenta else "Todo")
+        self.texturas_elegidas, self.ocultas, self.giradas = {}, {}, set()
+        self.limpiar()
         self.filtro.set("")
         self.filtrar()
-        self.dibujar()
         aviso = f" {len(self.mod.avisos)} archivos no se pudieron analizar (igual se extraen)." if self.mod.avisos else ""
-        self.estado.set(f"{len(self.mod.items)} elementos encontrados.{aviso}")
+        base = "" if self.base_pz else " Sin juego base de Zomboid: los modelos que el mod toma del juego no se verán."
+        self.estado.set(f"{len(self.mod.items)} elementos, {cuenta.get('Modelos 3D', 0)} modelos 3D.{aviso}{base}")
 
     def filtrar(self):
         if not self.mod:
             return
         cat = self.categoria.get().rsplit(" (", 1)[0]
         q = self.filtro.get().lower()
-        self.visibles = [i for i in self.mod.items
-                         if (cat == "Todo" or i.categoria == cat) and q in i.nombre.lower()]
+        self.visibles = [i for i in self.mod.items if (cat == "Todo" or i.categoria == cat) and q in i.nombre.lower()]
         self.visibles.sort(key=lambda i: (contenido.CATEGORIAS.index(i.categoria), i.nombre.lower()))
         self.lista.delete(0, "end")
         self.lista.insert("end", *[i.nombre for i in self.visibles])
@@ -136,51 +243,39 @@ class App:
         activo = self.lista.index("active")
         return self.visibles[activo if activo in sel else sel[0]]
 
-    def elegir_textura(self):
-        item = self.actual()
-        if not item or item.tipo not in ("geo", "java", "bbmodel", "pz"):
-            messagebox.showinfo("Textura", "Primero elegí un modelo de criatura o de Zomboid.")
-            return
-        ventana = tk.Toplevel(self.raiz)
-        ventana.title("Elegí la textura")
-        ventana.geometry("560x420")
-        ventana.transient(self.raiz)
-        q = tk.StringVar()
-        ttk.Entry(ventana, textvariable=q).pack(fill="x", padx=8, pady=8)
-        lb = tk.Listbox(ventana)
-        lb.pack(fill="both", expand=True, padx=8, pady=(0, 8))
-        todas = self.mod.texturas()
+    # ================================================== vista previa
+    def limpiar(self):
+        self.item = self.escena = self.malla = self.imagen = self.texto = None
+        self.resaltada = None
+        self.arbol.delete(*self.arbol.get_children())
+        self.piezas.delete(*self.piezas.get_children())
+        self.dibujar()
 
-        def llenar(*_):
-            lb.delete(0, "end")
-            lb.insert("end", *[t for t in todas if q.get().lower() in t])
-
-        def usar(_=None):
-            if lb.curselection():
-                self.texturas_elegidas[id(item)] = lb.get(lb.curselection()[0])
-                ventana.destroy()
-                self.previsualizar(item)
-
-        q.trace_add("write", llenar)
-        lb.bind("<Double-Button-1>", usar)
-        ttk.Button(ventana, text="Usar esta textura", command=usar).pack(pady=(0, 8))
-        llenar()
-
-    # -------- vista previa
     def previsualizar(self, item=None):
         item = item or self.actual()
         if not item:
             return
-        self.malla = self.imagen = self.texto = None
+        cambio = item is not self.item
+        self.limpiar()
+        self.item = item
+        if cambio:
+            self.vista_inicial(dibujar=False)
         try:
-            if item.tipo in ("mc", "pz", "geo", "bbmodel", "java"):
+            if self.mod.es_3d(item):
                 self.malla = self.mod.malla(item, self.texturas_elegidas.get(id(item)))
-                if self.malla is None:
-                    self.texto = "FBX: no tiene vista previa.\nSe exporta tal cual y Roblox lo importa."
-                    self.estado.set(item.nombre)
-                else:
-                    avisos = " ".join(dict.fromkeys(self.malla.avisos))
-                    self.estado.set(f"{self.malla.triangulos()} triángulos. {avisos}")
+                z = self.mod.z_arriba(item) != (id(item) in self.giradas)
+                self.escena = vista.Escena(self.malla, z)
+                if id(item) not in self.ocultas:
+                    self.ocultas[id(item)] = self.mod.ocultas_iniciales(item, self.malla)
+                t = self.escena.tamano
+                avisos = " ".join(dict.fromkeys(self.malla.avisos))
+                medida = ""
+                if item.tipo == "pz":
+                    e = item.extra["objeto"].escala
+                    medida = f" Tamaño en el juego: {t[0] * e:.2f} x {t[1] * e:.2f} x {t[2] * e:.2f} m."
+                self.estado.set(f"{item.nombre}: {self.malla.triangulos()} triángulos, "
+                                f"{len(self.escena.piezas)} piezas.{medida} {avisos}")
+                self.llenar_piezas()
             elif item.tipo == "sprite":
                 self.imagen = self.mod.sprite(item)
                 self.estado.set(f"Sprite {self.imagen.width}x{self.imagen.height}")
@@ -191,25 +286,148 @@ class App:
                 datos = self.mod.datos(item)
                 self.estado.set(f"{item.nombre} · {len(datos):,} bytes")
                 if item.categoria in ("Textos y datos", "Animaciones") and b"\0" not in datos[:4000]:
-                    self.texto = datos[:3000].decode("utf-8", "replace")
+                    self.texto = datos[:4000].decode("utf-8", "replace")
                 else:
-                    self.texto = f"{item.categoria}: sin vista previa.\nPodés extraerlo con 'Exportar seleccionados'."
+                    self.texto = f"{item.categoria}: sin vista previa.\nSe extrae tal cual con 'Exportar seleccionados'."
         except Exception as e:
-            self.texto = "No se puede mostrar."
+            self.malla = self.escena = None
+            self.texto = f"No se puede mostrar:\n{e}"
             self.estado.set(f"{item.nombre}: {e}")
+        self.llenar_componentes()
         self.dibujar()
+
+    def llenar_componentes(self):
+        self.arbol.delete(*self.arbol.get_children())
+        if not self.item:
+            return
+        try:
+            comps = self.mod.componentes(self.item, self.texturas_elegidas.get(id(self.item)))
+        except Exception as e:
+            comps = [("Error", str(e), None)]
+        for rol, texto, ref in comps:
+            self.arbol.insert("", "end", text=rol, values=(texto,), tags=(ref or "",))
+
+    def llenar_piezas(self):
+        self.piezas.delete(*self.piezas.get_children())
+        ocultas = self.ocultas.get(id(self.item), set())
+        for nombre, tris in sorted(self.malla.piezas().items()):
+            marca = MARCA_NO if nombre in ocultas else MARCA_SI
+            self.piezas.insert("", "end", iid=nombre, text=f"{marca} {nombre}", values=(tris,))
+
+    def resaltar(self, _=None):
+        sel = self.piezas.selection()
+        self.resaltada = sel[0] if sel else None
+        self.dibujar()
+
+    def alternar_pieza(self, _=None):
+        sel = self.piezas.selection()
+        if not sel or not self.item:
+            return
+        ocultas = self.ocultas.setdefault(id(self.item), set())
+        for p in sel:
+            ocultas.symmetric_difference_update({p})
+            marca = MARCA_NO if p in ocultas else MARCA_SI
+            self.piezas.item(p, text=f"{marca} {p}")
+        self.dibujar()
+
+    def usar_componente(self, _=None):
+        sel = self.arbol.selection()
+        if not sel or not self.item:
+            return
+        rol = self.arbol.item(sel[0], "text")
+        ref = (self.arbol.item(sel[0], "tags") or [""])[0]
+        if rol not in ("Textura", "Ícono") or not ref:
+            return
+        if ref in self.mod.f.archivos:
+            self.texturas_elegidas[id(self.item)] = ref
+        else:
+            self.texturas_elegidas[id(self.item)] = Image.open(ref).convert("RGBA")
+        self.previsualizar(self.item)
+
+    def elegir_textura(self):
+        item = self.item
+        if not item or not self.mod.es_3d(item):
+            messagebox.showinfo("Textura", "Primero elegí un modelo 3D.")
+            return
+        v = tk.Toplevel(self.raiz)
+        v.title("Elegí la textura")
+        v.geometry("640x460")
+        v.transient(self.raiz)
+        q = tk.StringVar()
+        ttk.Entry(v, textvariable=q).pack(fill="x", padx=8, pady=8)
+        lb = tk.Listbox(v)
+        lb.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        todas = self.mod.texturas()
+
+        def llenar(*_):
+            lb.delete(0, "end")
+            lb.insert("end", *[self.mod.f.real(t) for t in todas if q.get().lower() in t])
+
+        def usar(_=None):
+            if lb.curselection():
+                visibles = [t for t in todas if q.get().lower() in t]
+                self.texturas_elegidas[id(item)] = visibles[lb.curselection()[0]]
+                v.destroy()
+                self.previsualizar(item)
+
+        q.trace_add("write", llenar)
+        lb.bind("<Double-Button-1>", usar)
+        ttk.Button(v, text="Usar esta textura", command=usar).pack(pady=(0, 8))
+        llenar()
+
+    def textura_disco(self):
+        if not self.item or not self.mod.es_3d(self.item):
+            messagebox.showinfo("Textura", "Primero elegí un modelo 3D.")
+            return
+        ruta = filedialog.askopenfilename(title="Imagen", filetypes=[("Imágenes", "*.png *.jpg *.jpeg *.tga *.bmp")])
+        if ruta:
+            self.texturas_elegidas[id(self.item)] = Image.open(ruta).convert("RGBA")
+            self.previsualizar(self.item)
+
+    # ================================================== dibujo
+    def vista_inicial(self, dibujar=True):
+        self.giro, self.inclinacion, self.zoom = 35.0, 22.0, 1.0
+        if dibujar:
+            self.dibujar()
+
+    def girar_ejes(self):
+        if not self.item or not self.escena:
+            return
+        self.giradas.symmetric_difference_update({id(self.item)})
+        self.previsualizar(self.item)
+
+    def acercar(self, f):
+        self.zoom = max(0.2, min(12, self.zoom * f))
+        self.dibujar(rapido=True)
+        self._programar()
 
     def arrastrar(self, e):
         x, y = self.raton
         self.giro += (e.x - x) * 0.6
         self.inclinacion = max(-89, min(89, self.inclinacion + (e.y - y) * 0.6))
         self.raton = (e.x, e.y)
-        self.dibujar()
+        self.dibujar(rapido=True)
 
-    def dibujar(self):
+    def _programar(self):
+        if self._pendiente:
+            self.raiz.after_cancel(self._pendiente)
+        self._pendiente = self.raiz.after(250, self.dibujar)
+
+    def dibujar(self, rapido=False):
         c = self.lienzo
         c.delete("all")
         w, h = c.winfo_width(), c.winfo_height()
+        if w < 10 or h < 10:
+            return
+        if self.escena is not None:
+            f = 0.5 if rapido else 1.0
+            im = self.escena.dibujar(w * f, h * f, self.giro, self.inclinacion, self.zoom, self.resaltada,
+                                     self.ocultas.get(id(self.item), ()))
+            if rapido:
+                im = im.resize((w, h), Image.NEAREST)
+            self.foto = ImageTk.PhotoImage(im)
+            c.create_image(0, 0, image=self.foto, anchor="nw")
+            return
         if self.imagen is not None:
             k = min((w - 20) / self.imagen.width, (h - 20) / self.imagen.height)
             k = max(1, int(k)) if k >= 1 else max(k, 0.01)
@@ -220,43 +438,19 @@ class App:
         if self.texto is not None:
             c.create_text(10, 10, text=self.texto, fill="#ddd", anchor="nw", width=w - 20, font=("Consolas", 9))
             return
-        if not self.malla or not self.malla.caras:
-            c.create_text(w / 2, h / 2, text="Vista previa", fill="#888")
-            return
-        puntos = [p for cara in self.malla.caras for p in cara[0]]
-        centro = [(min(p[i] for p in puntos) + max(p[i] for p in puntos)) / 2 for i in range(3)]
-        radio = max(math.dist(p, centro) for p in puntos) or 1
-        k = min(w, h) * 0.45 / radio
-        a, b = math.radians(self.giro + 180), math.radians(self.inclinacion)
+        c.create_text(w / 2, h / 2, text="Vista previa", fill="#888")
 
-        def ver(p):
-            x, y, z = (p[i] - centro[i] for i in range(3))
-            x, z = x * math.cos(a) + z * math.sin(a), -x * math.sin(a) + z * math.cos(a)
-            y, z = y * math.cos(b) - z * math.sin(b), y * math.sin(b) + z * math.cos(b)
-            return x, y, z
+    # ================================================== exportar
+    def escalas(self):
+        try:
+            mc = float(self.escala_mc.get().replace(",", "."))
+            pz = float(self.escala_pz.get().replace(",", "."))
+            assert mc > 0 and pz > 0
+            return mc, pz
+        except (ValueError, AssertionError):
+            messagebox.showerror("Escala", "Las escalas tienen que ser números mayores que cero.")
+            return None
 
-        # La vista previa usa un color promedio por cara; la exportación lleva la textura completa.
-        paso = max(1, len(self.malla.caras) // 4000)
-        dibujo = []
-        for verts, uvs, tex, *_ in self.malla.caras[::paso]:
-            v = [ver(p) for p in verts]
-            im = self.malla.texturas[tex]
-            us, vs = [u for u, _ in uvs], [t for _, t in uvs]
-            caja = (int(min(us) % 1 * im.width), int(min(vs) % 1 * im.height))
-            fin = (max(caja[0] + 1, min(im.width, caja[0] + int((max(us) - min(us)) * im.width))),
-                   max(caja[1] + 1, min(im.height, caja[1] + int((max(vs) - min(vs)) * im.height))))
-            r, g, bl = im.crop(caja + fin).resize((1, 1)).convert("RGB").getpixel((0, 0))
-            u1 = [v[1][i] - v[0][i] for i in range(3)]
-            u2 = [v[2][i] - v[0][i] for i in range(3)]
-            n = (u1[1] * u2[2] - u1[2] * u2[1], u1[2] * u2[0] - u1[0] * u2[2], u1[0] * u2[1] - u1[1] * u2[0])
-            luz = 0.55 + 0.45 * abs(n[0] * 0.3 + n[1] * 0.6 + n[2] * 0.74) / (math.hypot(*n) or 1)
-            color = "#%02x%02x%02x" % tuple(min(255, int(x * luz)) for x in (r, g, bl))
-            pantalla = [co for p in v for co in (w / 2 + p[0] * k, h / 2 - p[1] * k)]
-            dibujo.append((sum(p[2] for p in v) / len(v), pantalla, color))
-        for _, pantalla, color in sorted(dibujo, key=lambda d: d[0]):
-            c.create_polygon(pantalla, fill=color, outline=color)
-
-    # -------- exportar
     def exportar(self):
         sel = self.lista.curselection()
         if not sel:
@@ -268,14 +462,11 @@ class App:
         if not self.mod:
             messagebox.showinfo("Extraer todo", "Primero abrí un mod.")
             return
-        self._guardar(self.mod.items)
+        self._guardar(self.mod.items, todo=True)
 
-    def _guardar(self, items):
-        try:
-            escala = float(self.escala.get().replace(",", "."))
-            assert escala > 0
-        except (ValueError, AssertionError):
-            messagebox.showerror("Escala", "La escala tiene que ser un número mayor que cero.")
+    def _guardar(self, items, todo=False):
+        esc = self.escalas()
+        if not esc:
             return
         destino = filedialog.askdirectory(title="¿Dónde guardo los archivos?")
         if not destino:
@@ -283,17 +474,34 @@ class App:
         hechos, errores = 0, []
         self.raiz.config(cursor="watch")
         for n, item in enumerate(items):
-            if n % 25 == 0:
+            if n % 10 == 0:
                 self.estado.set(f"Extrayendo {n + 1} de {len(items)}...")
                 self.raiz.update()
             try:
-                errores += self.mod.exportar(item, destino, escala, self.texturas_elegidas.get(id(item)))
+                errores += self.mod.exportar(item, destino, esc[0], esc[1], self.texturas_elegidas.get(id(item)),
+                                             self.ocultas.get(id(item)), id(item) in self.giradas)
                 hechos += 1
             except Exception as ex:
                 errores.append(f"NO SE EXPORTÓ {item.nombre}: {ex}")
+        if todo:
+            copiados = set()
+            for i in self.mod.items:
+                if i.clave and i.tipo == "archivo":
+                    copiados.add(i.clave)
+            for clave in self.mod.f.archivos:
+                if clave in copiados:
+                    continue
+                try:
+                    ruta = contenido.ruta_segura(destino, "originales/" + self.mod.f.real(clave))
+                    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+                    with open(ruta, "wb") as f:
+                        f.write(self.mod.f.leer(clave))
+                except OSError as ex:
+                    errores.append(f"{clave}: {ex}")
         self.raiz.config(cursor="")
         errores = list(dict.fromkeys(errores))
-        texto = f"Exporté {hechos} de {len(items)} en:\n{destino}"
+        texto = f"Exporté {hechos} de {len(items)} en:\n{destino}\n\nLos modelos están en la carpeta 'modelos'; " \
+                "en Roblox Studio usá File > Import 3D con el archivo .glb."
         if errores:
             with open(os.path.join(destino, "avisos.txt"), "w", encoding="utf-8") as f:
                 f.write("\n".join(errores))
@@ -303,7 +511,7 @@ class App:
 
 
 def autoprueba(ruta_salida):
-    """La usa la compilación: confirma que el .exe abre y exporta."""
+    """La usa la compilación: confirma que el .exe abre, dibuja y exporta."""
     import json
     import shutil
     import tempfile
@@ -315,17 +523,24 @@ def autoprueba(ruta_salida):
         z.writestr("assets/p/geo/bicho.geo.json", json.dumps({"minecraft:geometry": [{
             "description": {"identifier": "g"},
             "bones": [{"name": "cuerpo", "cubes": [{"origin": [0, 0, 0], "size": [8, 8, 8], "uv": [0, 0]}]}]}]}))
+        z.writestr("media/models_X/Caja.obj", "v 0 0 0\nv 1 0 0\nv 1 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nf 1/1 2/2 3/3\n")
+        z.writestr("media/scripts/m.txt", "module M { model Caja { mesh = Caja, texture = Caja, } }")
     raiz = tk.Tk()
     app = App(raiz)
+    raiz.geometry("1200x700")
+    raiz.update()
     app.abrir(jar)
     raiz.update()
-    modelo = next(i for i in app.mod.items if i.tipo == "geo")
-    app.previsualizar(modelo)
-    app.mod.exportar(modelo, tmp)
-    raiz.update()
+    ok = True
+    for tipo in ("geo", "pz"):
+        modelo = next(i for i in app.mod.items if i.tipo == tipo)
+        app.previsualizar(modelo)
+        raiz.update()
+        ok = ok and app.escena is not None
+        app.mod.exportar(modelo, tmp)
     raiz.destroy()
     app.mod.cerrar()
-    ok = any(f.endswith(".obj") for _, _, fs in os.walk(tmp) for f in fs)
+    ok = ok and sum(f.endswith(".glb") for _, _, fs in os.walk(tmp) for f in fs) == 2
     shutil.rmtree(tmp, ignore_errors=True)
     with open(ruta_salida, "w") as f:
         f.write("ok" if ok else "fallo")

@@ -6,8 +6,10 @@ import struct
 
 from PIL import Image
 
+import exportar
 import modelos
 import nucleo
+import zomboid
 
 PNG = b"\x89PNG\r\n\x1a\n"
 CATEGORIAS = ["Modelos 3D", "Texturas", "Sprites", "Sonidos", "Animaciones", "Textos y datos", "Código", "Otros"]
@@ -83,10 +85,16 @@ def leer_pack(datos):
     return sprites
 
 
+TIPOS_3D = ("mc", "geo", "bbmodel", "java", "pz")
+ETIQUETAS_PZ = {"modelo": "zomboid", "ropa": "ropa", "viewpoint": "viewpoint", "malla": "malla 3D", "vehículo": "vehículo"}
+
+
 class Mod:
-    def __init__(self, ruta, vanilla=None):
+    def __init__(self, ruta, vanilla=None, base_pz=None):
+        self.ruta = ruta
         self.f = nucleo.Fuente(ruta)
         self.vanilla = vanilla
+        self.pz = zomboid.Zomboid(self.f, base_pz)
         self.avisos = []
         self._packs = {}
         self.items = self._listar()
@@ -98,27 +106,33 @@ class Mod:
     def _listar(self):
         items = []
         mc = nucleo.Minecraft(self.f, self.vanilla)
-        pz = nucleo.Zomboid(self.f)
         hechos = set()
         for a in mc.listar():
             items.append(Item("Modelos 3D", f"[bloque/objeto] {a.nombre}", a.clave, "mc", {"asset": a}))
-        for a in pz.listar():
-            items.append(Item("Modelos 3D", f"[zomboid] {a.nombre}", a.clave, "pz", {"asset": a}))
-            hechos.add(a.clave)
+        try:
+            objetos = self.pz.objetos()
+        except Exception as e:
+            objetos = []
+            self.avisos.append(f"scripts de Zomboid: {e}")
+        for o in objetos:
+            items.append(Item("Modelos 3D", f"[{ETIQUETAS_PZ[o.etiqueta]}] {o.nombre}",
+                              o.malla.clave if o.malla and o.malla.clave else "", "pz", {"objeto": o}))
+            if o.malla and o.malla.clave:
+                hechos.add(o.malla.clave)
         for clave in sorted(self.f.archivos):
             try:
                 if clave.endswith(".json") and ("geo" in clave or "models/entity" in clave):
                     if modelos.geometrias(modelos.leer_json(self.f.leer(clave))):
-                        items.append(Item("Modelos 3D", f"[criatura] {clave}", clave, "geo"))
+                        items.append(Item("Modelos 3D", f"[criatura] {self.f.real(clave)}", clave, "geo"))
+                        hechos.add(clave)
                 elif clave.endswith(".bbmodel"):
-                    items.append(Item("Modelos 3D", f"[blockbench] {clave}", clave, "bbmodel"))
+                    items.append(Item("Modelos 3D", f"[blockbench] {self.f.real(clave)}", clave, "bbmodel"))
                     hechos.add(clave)
                 elif clave.endswith(".class"):
                     for metodo, raiz, _, _ in modelos.modelos_java(self.f.leer(clave)):
-                        corto = clave.rsplit("/", 1)[-1][:-6]
-                        real = self.f.archivos[clave].rsplit("/", 1)[-1].rsplit(os.sep, 1)[-1][:-6]
+                        real = self.f.real(clave).rsplit("/", 1)[-1][:-6]
                         marca = " (no convertible)" if isinstance(raiz, str) else ""
-                        items.append(Item("Modelos 3D", f"[java] {real or corto} · {metodo}{marca}", clave, "java",
+                        items.append(Item("Modelos 3D", f"[java] {real} · {metodo}{marca}", clave, "java",
                                           {"metodo": metodo}))
                 elif clave.endswith(".pack"):
                     self._packs[clave] = datos = self.f.leer(clave)
@@ -127,12 +141,12 @@ class Mod:
             except Exception as e:
                 self.avisos.append(f"{clave}: {e}")
             if clave not in hechos:
-                items.append(Item(categoria_de(clave), self.f.archivos[clave] if self.f.zip else clave, clave))
+                items.append(Item(categoria_de(clave), self.f.real(clave), clave))
         return items
 
     # -------- texturas
     def texturas(self):
-        return sorted(c for c in self.f.archivos if c.endswith(".png"))
+        return sorted(c for c in self.f.archivos if c.endswith((".png", ".jpg", ".jpeg", ".tga")))
 
     def imagen(self, clave):
         return Image.open(io.BytesIO(self.f.leer(clave))).convert("RGBA")
@@ -144,7 +158,7 @@ class Mod:
         limpio = re.sub(r"(geo|model|renderer|entity)$", "", base.replace("_", "")) or base
         mejor, puntos = None, 0
         for c in self.texturas():
-            n = c.rsplit("/", 1)[-1][:-4]
+            n = c.rsplit("/", 1)[-1].rsplit(".", 1)[0]
             m = n.replace("_", "")
             p = 100 if n == base else 90 if m == limpio else 0
             if not p and len(limpio) > 2 and (m.startswith(limpio) or limpio.startswith(m) and len(m) > 2):
@@ -158,20 +172,26 @@ class Mod:
         return mejor
 
     # -------- abrir un elemento
+    def es_3d(self, item):
+        return item.tipo in TIPOS_3D
+
+    def z_arriba(self, item):
+        return item.tipo == "pz" and item.extra["objeto"].z_arriba
+
     def malla(self, item, textura=None):
-        """Malla 3D del elemento, o None si no es un modelo que se pueda dibujar."""
+        """Malla 3D del elemento. textura: clave de una imagen del mod, o una imagen PIL."""
         if item.tipo == "mc":
             return nucleo.Minecraft(self.f, self.vanilla).cargar(item.extra["asset"])
+        imagen = textura if isinstance(textura, Image.Image) else None
+        clave_tex = textura if isinstance(textura, str) else None
         if item.tipo == "pz":
-            a = item.extra["asset"]
-            if textura:
-                a = nucleo.Asset("zomboid", a.nombre, a.clave, {**a.extra, "textura": textura})
-            m = nucleo.Zomboid(self.f).cargar(a)
-            return m
-        if item.tipo not in ("geo", "bbmodel", "java"):
+            o = item.extra["objeto"]
+            m = self.pz.cargar(o, zomboid.Ref(clave=clave_tex) if clave_tex else None)
+            return m.una_textura(imagen, "elegida") if imagen is not None else m
+        if item.tipo not in TIPOS_3D:
             return None
-        elegida = textura or (None if item.tipo == "bbmodel" else self.adivinar_textura(item))
-        im = self.imagen(elegida) if elegida else None
+        elegida = clave_tex or (None if item.tipo == "bbmodel" or imagen is not None else self.adivinar_textura(item))
+        im = imagen or (self.imagen(elegida) if elegida else None)
         datos = self.f.leer(item.clave)
         if item.tipo == "geo":
             m = modelos.cargar_geo(modelos.leer_json(datos), im)
@@ -179,12 +199,42 @@ class Mod:
             m = modelos.cargar_bbmodel(modelos.leer_json(datos), im)
         else:
             m = modelos.cargar_java(datos, item.extra["metodo"], im)
-        if item.tipo != "bbmodel":
+        if item.tipo != "bbmodel" and imagen is None:
             if elegida:
-                m.avisos.append(f"Textura usada: {elegida.rsplit('/', 1)[-1]} (podés cambiarla).")
+                m.avisos.append(f"Textura adivinada: {elegida.rsplit('/', 1)[-1]} (podés cambiarla).")
             else:
                 m.avisos.append("No adiviné la textura: usá 'Elegir textura'.")
         return m
+
+    def ocultas_iniciales(self, item, malla):
+        if item.tipo == "pz" and item.extra["objeto"].etiqueta == "vehículo":
+            return zomboid.variantes(list(malla.piezas()))
+        return set()
+
+    def componentes(self, item, textura=None):
+        """[(rol, texto, clave o ruta o None)] de lo que forma el elemento."""
+        if item.tipo == "pz":
+            r = []
+            for rol, texto, ref in item.extra["objeto"].componentes:
+                r.append((rol, texto, (ref.clave or ref.ruta) if ref else None))
+            if item.extra["objeto"].nota:
+                r.append(("Nota", item.extra["objeto"].nota, None))
+            return r
+        r = [("Archivo", self.f.real(item.clave) if item.clave else item.nombre, item.clave or None)]
+        if item.tipo in ("geo", "java"):
+            t = textura if isinstance(textura, str) else self.adivinar_textura(item)
+            if t:
+                r.append(("Textura", self.f.real(t), t))
+        elif item.tipo == "mc":
+            for k in self.malla(item).texturas:
+                r.append(("Textura", k, None))
+        return r
+
+    def texturas_de(self, item):
+        """Texturas que el propio mod propone para este elemento (variantes de ropa, etc.)."""
+        if item.tipo != "pz":
+            return []
+        return [(t, ref.clave or ref.ruta) for t, ref in item.extra["objeto"].texturas if ref]
 
     def datos(self, item):
         """Bytes originales (o el sprite recortado, como PNG)."""
@@ -203,19 +253,37 @@ class Mod:
         return lienzo
 
     # -------- exportar
-    def exportar(self, item, destino, escala=4.0, textura=None):
+    def nombre_limpio(self, item):
+        n = re.sub(r"^\[[^\]]+\]\s*", "", item.nombre).replace("assets/", "")
+        return nucleo.nombre_seguro(n.rsplit("/", 1)[-1] if item.tipo == "pz" else n)
+
+    def exportar(self, item, destino, studs_bloque=4.0, studs_metro=1 / zomboid.METROS_POR_STUD,
+                 textura=None, excluidas=None, girar=False):
         """Convierte a algo que Roblox importe. Devuelve avisos."""
-        if item.tipo in ("mc", "pz", "geo", "bbmodel", "java"):
-            if item.tipo == "pz" and item.extra["asset"].extra["ext"] == ".fbx":
-                a = item.extra["asset"]
-                if textura:
-                    a = nucleo.Asset("zomboid", a.nombre, a.clave, {**a.extra, "textura": textura})
-                return nucleo.exportar_fbx(nucleo.Zomboid(self.f), a, os.path.join(destino, "modelos"))
+        if item.tipo in TIPOS_3D:
             m = self.malla(item, textura)
-            nombre = nucleo.nombre_seguro(re.sub(r"^\[[^\]]+\]\s*|\s+\((x|obj)\)$", "", item.nombre)
-                                          .replace("assets/", ""))
-            return nucleo.exportar_obj(m, os.path.join(destino, "modelos", nombre), nombre,
-                                       1.0 if item.tipo == "pz" else escala)
+            if excluidas is None:
+                excluidas = self.ocultas_iniciales(item, m)
+            nombre = self.nombre_limpio(item)
+            carpeta = os.path.join(destino, "modelos", nombre)
+            if item.tipo == "pz":
+                escala = studs_metro * item.extra["objeto"].escala
+            else:
+                escala = studs_bloque
+            z = self.z_arriba(item) != bool(girar)
+            avisos, informe = exportar.exportar(m, carpeta, nombre, escala, z, pixelado=item.tipo != "pz",
+                                                excluidas=excluidas)
+            partes = [f"{nombre}", "", "Archivos para Roblox: " + nombre + ".glb (recomendado) o " + nombre + ".obj", ""]
+            partes += informe + ["", "Componentes:"]
+            for rol, texto, ref in self.componentes(item, textura):
+                partes.append(f"  {rol}: {texto}")
+                if ref:
+                    self._copiar_original(ref, os.path.join(carpeta, "originales"))
+            if avisos:
+                partes += ["", "Avisos:"] + [f"  {a}" for a in avisos]
+            with open(os.path.join(carpeta, "info.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(partes) + "\n")
+            return [f"{nombre}: {a}" for a in avisos]
         if item.tipo == "sprite":
             ruta = ruta_segura(destino, f"sprites/{item.nombre}.png")
         else:
@@ -224,6 +292,22 @@ class Mod:
         with open(ruta, "wb") as f:
             f.write(self.datos(item))
         return []
+
+    def _copiar_original(self, ref, carpeta):
+        try:
+            if ref in self.f.archivos:
+                datos, nombre = self.f.leer(ref), self.f.real(ref).rsplit("/", 1)[-1]
+            elif os.path.isfile(ref):
+                with open(ref, "rb") as fh:
+                    datos = fh.read()
+                nombre = os.path.basename(ref)
+            else:
+                return
+        except OSError:
+            return
+        os.makedirs(carpeta, exist_ok=True)
+        with open(ruta_segura(carpeta, nombre), "wb") as f:
+            f.write(datos)
 
 
 RESERVADOS = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}

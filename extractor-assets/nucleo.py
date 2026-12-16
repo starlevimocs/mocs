@@ -4,7 +4,6 @@ import json
 import math
 import os
 import re
-import shutil
 import zipfile
 
 from PIL import Image
@@ -36,6 +35,11 @@ class Fuente:
         if self.zip:
             self.zip.close()
 
+    def real(self, clave):
+        """Ruta con mayúsculas originales, relativa al mod."""
+        r = self.archivos.get(clave.lower(), clave)
+        return r if self.zip else os.path.relpath(r, self.ruta).replace(os.sep, "/")
+
     def leer(self, clave):
         real = self.archivos[clave.lower()]
         if self.zip:
@@ -45,13 +49,88 @@ class Fuente:
 
 
 class Malla:
+    """Triángulos agrupados por pieza y textura.
+
+    - caras: lista de polígonos sueltos (vértices, uvs, textura, pieza), la usan los lectores de Minecraft.
+    - bloques: arreglos de numpy (pos[n,3,3], uv[n,3,2], textura, pieza), los usan los lectores 3D.
+    Las uv van con v hacia abajo (0 = borde de arriba de la imagen).
+    """
+
     def __init__(self):
-        self.caras = []  # (vertices, uvs con v hacia abajo, textura[, pieza])
-        self.texturas = {}  # nombre -> imagen RGBA
+        self.caras = []
+        self.bloques = []
+        self.texturas = {}  # clave -> imagen RGBA (o None si falta resolverla)
+        self.pedidos = {}  # clave -> nombre de archivo que pide el modelo
         self.avisos = []
+        self.metros_por_unidad = None
+
+    def agregar(self, pos, uv, textura, pieza):
+        import numpy as np
+        pos = np.asarray(pos, dtype=np.float64).reshape(-1, 3, 3)
+        if len(pos):
+            self.bloques.append((pos, np.asarray(uv, dtype=np.float64).reshape(-1, 3, 2), textura, str(pieza)))
+
+    def pedir_textura(self, clave, archivo, imagen):
+        if clave not in self.texturas or self.texturas[clave] is None:
+            self.texturas[clave] = imagen
+        if archivo and not self.pedidos.get(clave):
+            self.pedidos[clave] = archivo
 
     def triangulos(self):
-        return sum(len(c[0]) - 2 for c in self.caras)
+        return sum(len(c[0]) - 2 for c in self.caras) + sum(len(b[0]) for b in self.bloques)
+
+    def todo(self):
+        """Une todo en bloques de triángulos: [(pos, uv, textura, pieza)]."""
+        import numpy as np
+        grupos = {}
+        for verts, uvs, tex, *pieza in self.caras:
+            p = pieza[0] if pieza else "modelo"
+            for k in range(1, len(verts) - 1):
+                g = grupos.setdefault((tex, p), ([], []))
+                g[0].append((verts[0], verts[k], verts[k + 1]))
+                g[1].append((uvs[0], uvs[k], uvs[k + 1]))
+        r = [(np.array(v, dtype=np.float64), np.array(u, dtype=np.float64), t, p) for (t, p), (v, u) in grupos.items()]
+        return r + list(self.bloques)
+
+    def piezas(self):
+        cuenta = {}
+        for pos, _, _, p in self.todo():
+            cuenta[p] = cuenta.get(p, 0) + len(pos)
+        return cuenta
+
+    def sin(self, excluidas):
+        """Copia sin las piezas indicadas."""
+        m = Malla()
+        m.texturas, m.pedidos, m.avisos, m.metros_por_unidad = self.texturas, self.pedidos, self.avisos, self.metros_por_unidad
+        m.bloques = [b for b in self.todo() if b[3] not in excluidas]
+        return m
+
+    def una_textura(self, imagen, clave="textura"):
+        """Pone la misma textura en todo el modelo (lo que hace Zomboid con 'texture =')."""
+        m = Malla()
+        m.avisos, m.metros_por_unidad = self.avisos, self.metros_por_unidad
+        m.texturas = {clave: imagen}
+        m.bloques = [(p, u, clave, pz) for p, u, _, pz in self.todo()]
+        return m
+
+    def por_pieza(self, mapa):
+        """mapa: pieza -> (clave, imagen). Las piezas sin entrada conservan su textura."""
+        m = Malla()
+        m.avisos, m.metros_por_unidad = self.avisos, self.metros_por_unidad
+        for p, u, t, pz in self.todo():
+            if pz in mapa:
+                clave, im = mapa[pz]
+                m.texturas[clave] = im
+                m.bloques.append((p, u, clave, pz))
+            else:
+                m.texturas[t] = self.texturas.get(t)
+                m.bloques.append((p, u, t, pz))
+        return m
+
+    def caja(self):
+        import numpy as np
+        pts = np.concatenate([b[0].reshape(-1, 3) for b in self.todo()])
+        return pts.min(axis=0), pts.max(axis=0)
 
 
 class Asset:
@@ -233,244 +312,8 @@ class Minecraft:
         return tuple(v[k] + o[k] for k in range(3))
 
 
-# ---------------------------------------------------------------- Project Zomboid
-EXT_PZ = (".x", ".fbx", ".obj")
-
-
-class Zomboid:
-    def __init__(self, fuente):
-        self.f = fuente
-
-    def _scripts(self):
-        """Lee los bloques 'model' de media/scripts: qué textura usa cada malla."""
-        info = {}
-        for clave in self.f.archivos:
-            if "media/scripts/" not in clave or not clave.endswith(".txt"):
-                continue
-            texto = self.f.leer(clave).decode("utf-8", "ignore")
-            texto = re.sub(r"/\*.*?\*/", "", texto, flags=re.S)
-            for m in re.finditer(r"\bmodel\s+[\w.\-]+\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}", texto):
-                props = dict(re.findall(r"^\s*(\w+)\s*=\s*([^,\r\n]+)", m.group(1), re.M))
-                props = {k.lower(): v.strip() for k, v in props.items()}
-                if "mesh" in props:
-                    malla = props["mesh"].split("|")[0].replace("\\", "/").lower()
-                    info.setdefault(malla, props.get("texture", "").replace("\\", "/"))
-        return info
-
-    def _png(self, nombre):
-        if not nombre:
-            return None
-        objetivo = "textures/" + nombre.lower() + ".png"
-        for clave in self.f.archivos:
-            if clave.endswith("/" + objetivo) or clave == objetivo:
-                return clave
-        return None
-
-    def listar(self):
-        info, lista = self._scripts(), []
-        for clave in sorted(self.f.archivos):
-            ext = os.path.splitext(clave)[1]
-            if ext not in EXT_PZ or "models" not in clave:
-                continue
-            rel = re.sub(r"^.*?models(_x)?/", "", clave)
-            rel = os.path.splitext(rel)[0]
-            textura = self._png(info.get(rel, "")) or self._png(os.path.basename(rel))
-            lista.append(Asset("zomboid", f"{rel}  ({ext[1:]})", clave, {"textura": textura, "ext": ext}))
-        return lista
-
-    def textura(self, asset):
-        t = asset.extra.get("textura")
-        return Image.open(io.BytesIO(self.f.leer(t))).convert("RGBA") if t else None
-
-    def cargar(self, asset):
-        """Devuelve la malla de un .x u .obj; los .fbx se copian sin abrir."""
-        ext = asset.extra["ext"]
-        if ext == ".fbx":
-            return None
-        texto = self.f.leer(asset.clave)
-        if ext == ".x" and texto[8:12] != b"txt ":
-            raise ValueError("Este .x está en formato binario o comprimido y todavía no se puede leer.")
-        texto = texto.decode("utf-8", "ignore")
-        malla = Malla()
-        im = self.textura(asset)
-        if im is None:
-            im = Image.new("RGBA", (16, 16), (180, 180, 180, 255))
-            malla.avisos.append("No encontré la textura; sale en gris.")
-        malla.texturas["pz"] = im
-        (leer_x if ext == ".x" else leer_obj)(texto, malla)
-        return malla
-
-
-def leer_obj(texto, malla):
-    v, vt = [], []
-    for linea in texto.splitlines():
-        p = linea.split()
-        if not p:
-            continue
-        if p[0] == "v":
-            v.append(tuple(map(float, p[1:4])))
-        elif p[0] == "vt":
-            vt.append((float(p[1]), 1 - float(p[2])))
-        elif p[0] == "f":
-            verts, uvs = [], []
-            for punta in p[1:]:
-                campos = punta.split("/")
-                i = int(campos[0])
-                verts.append(v[i - 1 if i > 0 else i])
-                if len(campos) > 1 and campos[1]:
-                    j = int(campos[1])
-                    uvs.append(vt[j - 1 if j > 0 else j])
-                else:
-                    uvs.append((0, 0))
-            malla.caras.append((verts, uvs, "pz"))
-
-
-# Lector de DirectX .x en texto
-def _arbol_x(texto):
-    texto = re.sub(r"(//|#)[^\n]*", "", texto[16:])
-    fichas = iter(re.findall(r'"[^"]*"|<[^>]*>|[{}]|[^\s{};,"<>]+', texto))
-
-    def bloque():
-        hijos, datos, previas = [], [], []
-        for f in fichas:
-            if f == "{":
-                # Las dos últimas fichas pueden ser "Tipo Nombre".
-                if len(previas) >= 2 and not _es_numero(previas[-2]):
-                    tipo = previas[-2]
-                    datos.extend(previas[:-2])
-                else:
-                    tipo = previas[-1] if previas else ""
-                    datos.extend(previas[:-1])
-                previas = []
-                hijos.append((tipo, bloque()))
-            elif f == "}":
-                break
-            else:
-                previas.append(f)
-        datos.extend(previas)
-        return datos, hijos
-
-    return bloque()
-
-
-def _es_numero(s):
-    try:
-        float(s)
-        return True
-    except ValueError:
-        return False
-
-
-def _mat_mul(a, b):
-    return [sum(a[f * 4 + k] * b[k * 4 + c] for k in range(4)) for f in range(4) for c in range(4)]
-
-
-IDENTIDAD = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
-
-
-def leer_x(texto, malla):
-    def recorrer(nodo, matriz):
-        for tipo, (datos, hijos) in nodo[1]:
-            if tipo == "template":
-                continue
-            if tipo == "Frame":
-                m = matriz
-                for t2, (d2, _) in hijos:
-                    if t2 == "FrameTransformMatrix":
-                        m = _mat_mul([float(x) for x in d2[:16]], matriz)
-                recorrer((datos, hijos), m)
-            elif tipo == "Mesh":
-                _malla_x(datos, hijos, matriz, malla)
-
-    recorrer(_arbol_x(texto), IDENTIDAD)
-
-
-def _malla_x(datos, hijos, m, malla):
-    it = iter(datos)
-    n = int(float(next(it)))
-    verts = []
-    for _ in range(n):
-        x, y, z = float(next(it)), float(next(it)), float(next(it))
-        p = [x * m[0 + c] + y * m[4 + c] + z * m[8 + c] + m[12 + c] for c in range(3)]
-        verts.append((p[0], p[1], -p[2]))  # DirectX es zurdo: se invierte Z
-    uvs = [(0.0, 0.0)] * n
-    for tipo, (d, _) in hijos:
-        if tipo == "MeshTextureCoords":
-            nums = [float(x) for x in d[1:]]
-            uvs = [(nums[i * 2], nums[i * 2 + 1]) for i in range(int(float(d[0])))]
-    for _ in range(int(float(next(it)))):
-        k = int(float(next(it)))
-        idx = [int(float(next(it))) for _ in range(k)][::-1]
-        malla.caras.append(([verts[i] for i in idx], [uvs[i] for i in idx], "pz"))
-
-
 # ---------------------------------------------------------------- Exportación
 def nombre_seguro(texto):
     return re.sub(r"[^A-Za-z0-9_\-]+", "_", texto).strip("_")[:60] or "modelo"
 
 
-def _atlas(malla):
-    """Junta las texturas en una sola imagen (Roblox usa una textura por MeshPart)."""
-    nombres = sorted(malla.texturas)
-    if len(nombres) == 1:
-        im = malla.texturas[nombres[0]]
-        lado = max(im.size)
-        if lado < 256:
-            f = 256 // lado
-            im = im.resize((im.width * f, im.height * f), Image.NEAREST)
-        return im, {nombres[0]: (0, 0, 1, 1)}
-    columnas = math.ceil(math.sqrt(len(nombres)))
-    filas = math.ceil(len(nombres) / columnas)
-    celda = min(max(max(i.size) for i in malla.texturas.values()), 1024 // columnas)
-    celda = celda * max(1, min(256, 1024 // columnas) // celda)
-    hoja = Image.new("RGBA", (columnas * celda, filas * celda), (0, 0, 0, 0))
-    zonas = {}
-    for i, n in enumerate(nombres):
-        x, y = i % columnas * celda, i // columnas * celda
-        hoja.paste(malla.texturas[n].resize((celda, celda), Image.NEAREST), (x, y))
-        zonas[n] = (x / hoja.width, y / hoja.height, celda / hoja.width, celda / hoja.height)
-    return hoja, zonas
-
-
-def exportar_obj(malla, carpeta, nombre, escala=1.0):
-    if not malla.caras:
-        raise ValueError("El modelo no tiene geometría.")
-    os.makedirs(carpeta, exist_ok=True)
-    nombre = nombre_seguro(nombre)
-    hoja, zonas = _atlas(malla)
-    hoja.save(os.path.join(carpeta, nombre + ".png"))
-    obj = [f"mtllib {nombre}.mtl"]
-    n, actual = 1, None
-    # Cada pieza (cabeza, brazo, etc.) va como objeto aparte para poder animarla en Roblox.
-    for verts, uvs, tex, *pieza in sorted(malla.caras, key=lambda c: c[3] if len(c) > 3 else ""):
-        parte = nombre_seguro(pieza[0]) if pieza else nombre
-        if parte != actual:
-            actual = parte
-            obj += [f"o {parte}", f"usemtl {nombre}"]
-        zx, zy, zw, zh = zonas[tex]
-        for x, y, z in verts:
-            obj.append(f"v {x * escala:.5f} {y * escala:.5f} {z * escala:.5f}")
-        for u, v in uvs:
-            obj.append(f"vt {zx + u * zw:.6f} {1 - (zy + v * zh):.6f}")
-        obj.append("f " + " ".join(f"{i}/{i}" for i in range(n, n + len(verts))))
-        n += len(verts)
-    with open(os.path.join(carpeta, nombre + ".obj"), "w") as f:
-        f.write("\n".join(obj) + "\n")
-    with open(os.path.join(carpeta, nombre + ".mtl"), "w") as f:
-        f.write(f"newmtl {nombre}\nKd 1 1 1\nmap_Kd {nombre}.png\n")
-    avisos = list(dict.fromkeys(malla.avisos))
-    if malla.triangulos() > LIMITE_TRIANGULOS:
-        avisos.append(f"Tiene {malla.triangulos()} triángulos; Roblox admite {LIMITE_TRIANGULOS} por malla.")
-    return avisos
-
-
-def exportar_fbx(zomboid, asset, carpeta):
-    os.makedirs(carpeta, exist_ok=True)
-    nombre = nombre_seguro(asset.nombre.rsplit("  (", 1)[0])
-    with open(os.path.join(carpeta, nombre + ".fbx"), "wb") as f:
-        f.write(zomboid.f.leer(asset.clave))
-    im = zomboid.textura(asset)
-    if im:
-        im.save(os.path.join(carpeta, nombre + ".png"))
-        return []
-    return ["No encontré la textura de este FBX; buscala en media/textures."]
