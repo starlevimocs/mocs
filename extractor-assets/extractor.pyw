@@ -503,9 +503,9 @@ class App:
         texto = f"Exporté {hechos} de {len(items)} en:\n{destino}\n\nLos modelos están en la carpeta 'modelos'; " \
                 "en Roblox Studio usá File > Import 3D con el archivo .glb."
         if errores:
-            with open(os.path.join(destino, "avisos.txt"), "w", encoding="utf-8") as f:
-                f.write("\n".join(errores))
-            texto += f"\n\nHay {len(errores)} avisos, guardados en avisos.txt."
+            texto += f"\n\nAvisos ({len(errores)}):\n" + "\n".join(errores[:12])
+            if len(errores) > 12:
+                texto += f"\n... y {len(errores) - 12} más."
         self.estado.set("Listo.")
         messagebox.showinfo("Listo", texto)
 

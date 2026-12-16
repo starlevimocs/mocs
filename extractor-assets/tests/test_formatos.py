@@ -263,7 +263,10 @@ class Zomboid(unittest.TestCase):
             self.mod.exportar(self.obj["Auto"], dest)
             carpeta = os.path.join(dest, "modelos", "Auto")
             archivos = set(os.listdir(carpeta))
-            self.assertTrue({"Auto.glb", "Auto.obj", "info.txt", "originales"} <= archivos)
+            self.assertTrue({"Auto.glb", "Auto.obj", "originales"} <= archivos)
+            self.assertNotIn("info.txt", archivos)
+            with open(os.path.join(carpeta, "Auto.glb"), "rb") as f:
+                self.assertNotIn(b"generator", f.read())
             self.assertIn("Auto.obj", os.listdir(os.path.join(carpeta, "originales")))
             with open(os.path.join(carpeta, "Auto.glb"), "rb") as f:
                 m = formatos.leer_malla(f.read())

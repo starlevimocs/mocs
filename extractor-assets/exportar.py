@@ -143,7 +143,7 @@ def exportar_glb(malla, ruta, escala=1.0, z_arriba=False, pixelado=False):
         nodos.append({"name": nombre, "mesh": len(mallas) - 1})
 
     muestreo = {"magFilter": 9728, "minFilter": 9728} if pixelado else {"magFilter": 9729, "minFilter": 9987}
-    js = {"asset": {"version": "2.0", "generator": "Extractor de assets"},
+    js = {"asset": {"version": "2.0"},
           "scene": 0, "scenes": [{"nodes": list(range(len(nodos)))}], "nodes": nodos, "meshes": mallas,
           "materials": materiales, "textures": [{"source": i, "sampler": 0} for i in range(len(imagenes))],
           "samplers": [muestreo], "images": imagenes, "accessors": accesores, "bufferViews": vistas,

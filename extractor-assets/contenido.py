@@ -271,18 +271,11 @@ class Mod:
             else:
                 escala = studs_bloque
             z = self.z_arriba(item) != bool(girar)
-            avisos, informe = exportar.exportar(m, carpeta, nombre, escala, z, pixelado=item.tipo != "pz",
+            avisos, _ = exportar.exportar(m, carpeta, nombre, escala, z, pixelado=item.tipo != "pz",
                                                 excluidas=excluidas)
-            partes = [f"{nombre}", "", "Archivos para Roblox: " + nombre + ".glb (recomendado) o " + nombre + ".obj", ""]
-            partes += informe + ["", "Componentes:"]
-            for rol, texto, ref in self.componentes(item, textura):
-                partes.append(f"  {rol}: {texto}")
+            for _, _, ref in self.componentes(item, textura):
                 if ref:
                     self._copiar_original(ref, os.path.join(carpeta, "originales"))
-            if avisos:
-                partes += ["", "Avisos:"] + [f"  {a}" for a in avisos]
-            with open(os.path.join(carpeta, "info.txt"), "w", encoding="utf-8") as f:
-                f.write("\n".join(partes) + "\n")
             return [f"{nombre}: {a}" for a in avisos]
         if item.tipo == "sprite":
             ruta = ruta_segura(destino, f"sprites/{item.nombre}.png")
