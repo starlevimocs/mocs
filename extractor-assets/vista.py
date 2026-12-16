@@ -22,11 +22,47 @@ class Escena:
     """Prepara una malla una sola vez para dibujarla muchas veces."""
 
     def __init__(self, malla, z_arriba=False, lado_textura=512):
-        bloques = malla.todo()
+        self._armar(malla.todo(), malla.texturas, z_arriba, lado_textura)
+
+    @classmethod
+    def desde_rig(cls, rig, z_arriba=False, lado_textura=512):
+        """Escena que se puede posar con las animaciones del rig."""
+        import animaciones
+        esq = animaciones.esquinas(rig)
+        e = cls.__new__(cls)
+        e._armar([(p, u, t, pz) for p, u, t, _, _, pz in esq], rig.texturas, z_arriba, lado_textura)
+        orden = sorted(range(len(esq)), key=lambda k: (esq[k][5], str(esq[k][2])))
+        e.juntas = np.concatenate([esq[k][3] for k in orden]).reshape(-1, 4) if esq else np.zeros((0, 4), int)
+        e.pesos = np.concatenate([esq[k][4] for k in orden]).reshape(-1, 4).astype(np.float32) if esq else np.zeros((0, 4))
+        e.reposo = np.concatenate([e.pos.reshape(-1, 3), np.ones((e.pos.size // 3, 1), np.float32)], axis=1)
+        e.bind_inv = np.linalg.inv(animaciones.pose(rig, None, 0)).astype(np.float32)
+        e.z_arriba = z_arriba
+        return e
+
+    def posar(self, mundo):
+        """mundo: matrices de los huesos [B,4,4] (de animaciones.pose)."""
+        if not hasattr(self, "juntas") or not len(self.reposo):
+            return
+        piel = np.asarray(mundo, np.float32) @ self.bind_inv
+        out = np.zeros((len(self.reposo), 3), np.float32)
+        for k in range(4):
+            w = self.pesos[:, k]
+            usar = w > 0
+            if usar.any():
+                m = piel[self.juntas[usar, k]]
+                out[usar] += w[usar, None] * np.einsum("nij,nj->ni", m, self.reposo[usar])[:, :3]
+        sin = self.pesos.sum(1) <= 0
+        out[sin] = self.reposo[sin, :3]
+        if self.z_arriba:
+            out = out[:, [0, 2, 1]] * np.array([1, 1, -1], np.float32)
+        self.pos = out.reshape(-1, 3, 3)
+
+    def _armar(self, bloques, texturas, z_arriba=False, lado_textura=512):
+        bloques = sorted(bloques, key=lambda b: (b[3], str(b[2])))
         claves = sorted({b[2] for b in bloques}, key=str)
         self.texturas = []
         for k in claves:
-            im = malla.texturas.get(k)
+            im = texturas.get(k)
             if im is None:
                 self.texturas.append(_gris())
                 continue

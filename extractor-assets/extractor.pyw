@@ -44,6 +44,10 @@ class App:
         self.vanilla = None
         self.base_pz = None
         self._pendiente = None
+        self.rig = None
+        self.anim = None
+        self.cuadro = 0
+        self.reproduciendo = False
 
         # ---------------- barra superior
         barra = ttk.Frame(raiz, padding=(8, 8, 8, 4))
@@ -67,6 +71,10 @@ class App:
         self.escala_pz = tk.StringVar(value="3.57")
         ttk.Entry(abajo, textvariable=self.escala_pz, width=5).pack(side="left", padx=4)
         ttk.Button(abajo, text="Exportar seleccionados", command=self.exportar).pack(side="right")
+        self.formato = tk.StringVar(value="GLB (Roblox)")
+        ttk.Combobox(abajo, textvariable=self.formato, state="readonly", width=13,
+                     values=["GLB (Roblox)", "FBX"]).pack(side="right", padx=(4, 8))
+        ttk.Label(abajo, text="Formato:").pack(side="right")
         ttk.Button(abajo, text="Copiar script de transparencia para Roblox",
                    command=self.copiar_script).pack(side="right", padx=8)
 
@@ -100,7 +108,7 @@ class App:
         self.lienzo.bind("<Configure>", lambda _: self.dibujar())
         self.lienzo.bind("<ButtonPress-1>", lambda e: setattr(self, "raton", (e.x, e.y)))
         self.lienzo.bind("<B1-Motion>", self.arrastrar)
-        self.lienzo.bind("<ButtonRelease-1>", lambda _: self.dibujar())
+        self.lienzo.bind("<ButtonRelease-1>", lambda _: None if self.reproduciendo else self.dibujar())
         self.lienzo.bind("<MouseWheel>", lambda e: self.acercar(1.1 if e.delta > 0 else 1 / 1.1))
         self.lienzo.bind("<Button-4>", lambda _: self.acercar(1.1))
         self.lienzo.bind("<Button-5>", lambda _: self.acercar(1 / 1.1))
@@ -109,6 +117,15 @@ class App:
         ttk.Button(herramientas, text="Rotar (eje Z ↔ Y)", command=self.girar_ejes).pack(side="left")
         ttk.Button(herramientas, text="Vista inicial", command=self.vista_inicial).pack(side="left", padx=4)
         ttk.Label(herramientas, text="Arrastrá para girar, rueda para acercar.").pack(side="left", padx=8)
+        fila_anim = ttk.Frame(centro, padding=(0, 0, 0, 4))
+        fila_anim.pack(fill="x")
+        ttk.Label(fila_anim, text="Animación:").pack(side="left")
+        self.anim_nombre = tk.StringVar(value="(sin animaciones)")
+        self.combo_anim = ttk.Combobox(fila_anim, textvariable=self.anim_nombre, state="disabled", width=34)
+        self.combo_anim.pack(side="left", padx=4)
+        self.combo_anim.bind("<<ComboboxSelected>>", lambda _: self.elegir_animacion())
+        self.boton_play = ttk.Button(fila_anim, text="▶ Reproducir", command=self.reproducir, state="disabled")
+        self.boton_play.pack(side="left")
 
         # ---------------- panel derecho
         der = ttk.Frame(cuerpo, width=380)
@@ -256,6 +273,10 @@ class App:
     # ================================================== vista previa
     def limpiar(self):
         self.item = self.escena = self.malla = self.imagen = self.texto = None
+        self.rig, self.anim, self.cuadro, self.reproduciendo = None, None, 0, False
+        self.combo_anim.config(values=[], state="disabled")
+        self.anim_nombre.set("(sin animaciones)")
+        self.boton_play.config(state="disabled", text="▶ Reproducir")
         self.resaltada = None
         self.arbol.delete(*self.arbol.get_children())
         self.piezas.delete(*self.piezas.get_children())
@@ -272,9 +293,22 @@ class App:
             self.vista_inicial(dibujar=False)
         try:
             if self.mod.es_3d(item):
-                self.malla = self.mod.malla(item, self.texturas_elegidas.get(id(item)))
+                textura = self.texturas_elegidas.get(id(item))
+                self.malla = self.mod.malla(item, textura)
                 z = self.mod.z_arriba(item) != (id(item) in self.giradas)
-                self.escena = vista.Escena(self.malla, z)
+                self.rig = self.mod.rig(item, self.malla, textura=textura)
+                if self.rig is not None:
+                    self.escena = vista.Escena.desde_rig(self.rig, z)
+                    if item.tipo in ("pz", "pzanim"):
+                        self.malla = contenido.malla_de_rig(self.rig)
+                    nombres = [a[0] for a in self.rig.animaciones]
+                    if nombres:
+                        self.combo_anim.config(values=["(quieto)"] + nombres, state="readonly")
+                        self.anim_nombre.set(nombres[0])
+                        self.anim = 0
+                        self.boton_play.config(state="normal")
+                else:
+                    self.escena = vista.Escena(self.malla, z)
                 if id(item) not in self.ocultas:
                     self.ocultas[id(item)] = self.mod.ocultas_iniciales(item, self.malla)
                 t = self.escena.tamano
@@ -283,8 +317,9 @@ class App:
                 if item.tipo == "pz":
                     e = item.extra["objeto"].escala
                     medida = f" Tamaño en el juego: {t[0] * e:.2f} x {t[1] * e:.2f} x {t[2] * e:.2f} m."
+                anims = f" {len(self.rig.animaciones)} animaciones." if self.rig is not None and self.rig.animaciones else ""
                 self.estado.set(f"{item.nombre}: {self.malla.triangulos()} triángulos, "
-                                f"{len(self.escena.piezas)} piezas.{medida} {avisos}")
+                                f"{len(self.escena.piezas)} piezas.{anims}{medida} {avisos}")
                 self.llenar_piezas()
             elif item.tipo == "sprite":
                 self.imagen = self.mod.sprite(item)
@@ -394,6 +429,46 @@ class App:
             self.texturas_elegidas[id(self.item)] = Image.open(ruta).convert("RGBA")
             self.previsualizar(self.item)
 
+    # ================================================== animaciones
+    def elegir_animacion(self):
+        if not self.rig:
+            return
+        nombres = [a[0] for a in self.rig.animaciones]
+        n = self.anim_nombre.get()
+        self.anim = nombres.index(n) if n in nombres else None
+        self.cuadro = 0
+        self.posar()
+        self.dibujar()
+
+    def posar(self):
+        if self.escena is None or self.rig is None:
+            return
+        import animaciones
+        self.escena.posar(animaciones.pose(self.rig, self.anim, self.cuadro))
+
+    def reproducir(self):
+        self.reproduciendo = not self.reproduciendo
+        self.boton_play.config(text="⏸ Pausa" if self.reproduciendo else "▶ Reproducir")
+        if self.reproduciendo:
+            if self.anim is None and self.rig and self.rig.animaciones:
+                self.anim = 0
+                self.anim_nombre.set(self.rig.animaciones[0][0])
+            self._paso(self.item)
+        else:
+            self.dibujar()
+
+    def _paso(self, item):
+        if not self.reproduciendo or item is not self.item or self.anim is None:
+            return
+        import time
+        t0 = time.perf_counter()
+        n = len(self.rig.animaciones[self.anim][1])
+        self.cuadro = (self.cuadro + 1) % n
+        self.posar()
+        self.dibujar(rapido=True)
+        demora = int((time.perf_counter() - t0) * 1000)
+        self.raiz.after(max(1, 1000 // 24 - demora), lambda: self._paso(item))
+
     # ================================================== dibujo
     def vista_inicial(self, dibujar=True):
         self.giro, self.inclinacion, self.zoom = 35.0, 22.0, 1.0
@@ -419,6 +494,8 @@ class App:
         self.dibujar(rapido=True)
 
     def _programar(self):
+        if self.reproduciendo:
+            return
         if self._pendiente:
             self.raiz.after_cancel(self._pendiente)
         self._pendiente = self.raiz.after(250, self.dibujar)
@@ -501,7 +578,8 @@ class App:
                 self.raiz.update()
             try:
                 errores += self.mod.exportar(item, destino, esc[0], esc[1], self.texturas_elegidas.get(id(item)),
-                                             self.ocultas.get(id(item)), id(item) in self.giradas)
+                                             self.ocultas.get(id(item)), id(item) in self.giradas,
+                                             "fbx" if self.formato.get() == "FBX" else "glb")
                 hechos += 1
             except Exception as ex:
                 errores.append(f"NO SE EXPORTÓ {item.nombre}: {ex}")
@@ -548,6 +626,8 @@ def autoprueba(ruta_salida):
             "bones": [{"name": "cuerpo", "cubes": [{"origin": [0, 0, 0], "size": [8, 8, 8], "uv": [0, 0]}]}]}]}))
         z.writestr("media/models_X/Caja.obj", "v 0 0 0\nv 1 0 0\nv 1 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nf 1/1 2/2 3/3\n")
         z.writestr("media/scripts/m.txt", "module M { model Caja { mesh = Caja, texture = Caja, } }")
+        z.writestr("assets/p/animations/bicho.animation.json", json.dumps({"animations": {"a.b.c": {
+            "animation_length": 1, "bones": {"cuerpo": {"rotation": {"0": [0, 0, 0], "1": [0, 90, 0]}}}}}}))
     raiz = tk.Tk()
     app = App(raiz)
     raiz.geometry("1200x700")
@@ -560,6 +640,14 @@ def autoprueba(ruta_salida):
         app.previsualizar(modelo)
         raiz.update()
         ok = ok and app.escena is not None
+        if tipo == "geo":
+            ok = ok and app.rig is not None and len(app.rig.animaciones) == 1
+            app.reproducir()
+            for _ in range(5):
+                raiz.update()
+                raiz.after(50)
+            app.reproducir()
+            ok = ok and app.cuadro > 0
         app.mod.exportar(modelo, tmp)
     raiz.destroy()
     app.mod.cerrar()

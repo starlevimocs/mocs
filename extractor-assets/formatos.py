@@ -228,6 +228,7 @@ def leer_fbx(datos):
         ejes[2, :3] *= -1
 
     malla = Malla()
+    malla.esquinas_fbx = []  # (geometría, vértice de control de cada esquina), en el orden de malla.bloques
     unidad = float(ajustes.get("UnitScaleFactor", [1.0])[0] or 1.0)
     malla.metros_por_unidad = unidad / 100.0
 
@@ -310,6 +311,7 @@ def leer_fbx(datos):
                 clave = nombre_mat or clave
                 malla.pedir_textura(clave, archivo, im)
                 malla.agregar(pos[sel], uv[sel], clave, pieza)
+                malla.esquinas_fbx.append((gid, indices[sel]))
     if not malla.bloques:
         raise FormatoNoSoportado("El FBX no tiene mallas (puede ser solo un esqueleto o una animación).")
     return malla

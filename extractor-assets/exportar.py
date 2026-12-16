@@ -212,22 +212,168 @@ def exportar_obj(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=Fa
 
 
 def siguiente_numero(carpeta):
-    """El número que sigue a los .glb numerados que ya hay en la carpeta."""
+    """El número que sigue a los modelos numerados (.glb o .fbx) que ya hay en la carpeta."""
     try:
-        hechos = [int(f[:-4]) for f in os.listdir(carpeta) if f.endswith(".glb") and f[:-4].isdigit()]
+        hechos = [int(os.path.splitext(f)[0]) for f in os.listdir(carpeta)
+                  if f.endswith((".glb", ".fbx")) and os.path.splitext(f)[0].isdigit()]
     except OSError:
         hechos = []
     return max(hechos, default=0) + 1
 
 
-def exportar(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=False, excluidas=()):
-    """Escribe solo carpeta/nombre.glb, con las texturas adentro. Devuelve los avisos."""
+def rig_estatico(malla, escala=1.0, z_arriba=False):
+    """Un 'rig' sin huesos: cada pieza en el origen, para el escritor de FBX."""
+    import animaciones
+    rig = animaciones.Rig()
+    for nombre, pos, uv, tex in grupos(malla, escala, z_arriba):
+        h = animaciones.Hueso(nombre, None, (0, 0, 0), (0, 0, 0))
+        h.t = np.zeros(3)
+        h.mallas = [(pos, uv, tex)]
+        rig.huesos.append(h)
+    rig.texturas = dict(malla.texturas)
+    return rig
+
+
+def exportar_glb_rig(rig, ruta, pixelado=False):
+    """GLB con esqueleto (skin) y animaciones; los nombres van numerados."""
+    import animaciones
+    claves = sorted(rig.texturas, key=str)
+    binario = bytearray()
+    vistas, accesores = [], []
+
+    def vista(datos, objetivo=None):
+        while len(binario) % 4:
+            binario.append(0)
+        v = {"buffer": 0, "byteOffset": len(binario), "byteLength": len(datos)}
+        if objetivo:
+            v["target"] = objetivo
+        binario.extend(datos)
+        vistas.append(v)
+        return len(vistas) - 1
+
+    def accesor(arr, tipo, comp=5126, objetivo=None, limites=False):
+        a = {"bufferView": vista(np.ascontiguousarray(arr).tobytes(), objetivo), "componentType": comp,
+             "count": len(arr), "type": tipo}
+        if limites:
+            a["min"] = np.asarray(arr).min(0).reshape(-1).tolist()
+            a["max"] = np.asarray(arr).max(0).reshape(-1).tolist()
+        accesores.append(a)
+        return len(accesores) - 1
+
+    imagenes, materiales = [], []
+    for k in claves:
+        im = _preparar_imagen(rig.texturas.get(k), pixelado)
+        b = io.BytesIO()
+        im.save(b, "PNG")
+        imagenes.append({"bufferView": vista(b.getvalue()), "mimeType": "image/png"})
+        mat = {"name": f"Material{len(materiales) + 1}", "doubleSided": True,
+               "pbrMetallicRoughness": {"baseColorTexture": {"index": len(materiales)},
+                                        "metallicFactor": 0.0, "roughnessFactor": 1.0}}
+        if np.asarray(im)[..., 3].min() < 250:
+            mat["alphaMode"] = "MASK"
+            mat["alphaCutoff"] = 0.5
+        materiales.append(mat)
+
+    n_h = len(rig.huesos)
+    mundo = [rig.mundo(i) for i in range(n_h)]
+    nodos = [{"name": "Modelo", "mesh": 0, "skin": 0}]
+    for i, h in enumerate(rig.huesos):
+        nd = {"name": f"Hueso{i + 1}", "translation": h.t.tolist(),
+              "rotation": animaciones.cuaternion(np.asarray(h.rotacion)[None])[0].tolist()}
+        hijos = [j + 1 for j, o in enumerate(rig.huesos) if o.padre == i]
+        if hijos:
+            nd["children"] = hijos
+        nodos.append(nd)
+    raices = [0] + [i + 1 for i, h in enumerate(rig.huesos) if h.padre is None]
+
+    primitivas = []
+    por_tex = {}
+    for pos, uv, t, j, w, _ in animaciones.esquinas(rig):
+        por_tex.setdefault(t, []).append((pos, uv, j, w))
+    for t, partes in por_tex.items():
+        pos = np.concatenate([p for p, _, _, _ in partes])
+        uv = np.concatenate([u for _, u, _, _ in partes])
+        jj = np.concatenate([j for _, _, j, _ in partes]).reshape(-1, 4).astype(np.float64)
+        ww = np.concatenate([w for _, _, _, w in partes]).reshape(-1, 4)
+        nrm = normales(pos)
+        datos = np.concatenate([pos.reshape(-1, 3), uv.reshape(-1, 2), nrm.reshape(-1, 3), jj, ww], axis=1)
+        q = np.round(datos * 1e5).astype(np.int64)
+        _, primero, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
+        v = datos[primero]
+        juntas = v[:, 8:12].round().astype(np.uint16)
+        pesos = v[:, 12:16].astype(np.float32)
+        pesos /= np.maximum(pesos.sum(1, keepdims=True), 1e-9)
+        v = v.astype(np.float32)
+        primitivas.append({"attributes": {
+            "POSITION": accesor(v[:, :3], "VEC3", objetivo=34962, limites=True),
+            "NORMAL": accesor(v[:, 5:8], "VEC3", objetivo=34962),
+            "TEXCOORD_0": accesor(v[:, 3:5], "VEC2", objetivo=34962),
+            "JOINTS_0": accesor(juntas, "VEC4", 5123, objetivo=34962),
+            "WEIGHTS_0": accesor(pesos, "VEC4", objetivo=34962)},
+            "indices": accesor(inv.reshape(-1).astype(np.uint32), "SCALAR", 5125, objetivo=34963),
+            "material": claves.index(t)})
+    ibm = np.stack([np.linalg.inv(m).T.reshape(-1) for m in mundo]).astype(np.float32)
+    if not primitivas:
+        raise ValueError("No quedó ninguna pieza para exportar.")
+    skin = {"joints": list(range(1, n_h + 1)), "inverseBindMatrices": accesor(ibm, "MAT4")}
+    raiz_esq = [i + 1 for i, h in enumerate(rig.huesos) if h.padre is None]
+    if len(raiz_esq) == 1:
+        skin["skeleton"] = raiz_esq[0]
+
+    anims = []
+    for k, (_, tiempos, canales) in enumerate(rig.animaciones, 1):
+        entrada = accesor(tiempos.astype(np.float32)[:, None], "SCALAR", limites=True)
+        muestras, chs = [], []
+        for i, c in canales.items():
+            for camino, valores, tipo in (("translation", c["t"], "VEC3"),
+                                          ("rotation", animaciones.cuaternion(c["r"]), "VEC4"),
+                                          ("scale", c["s"], "VEC3")):
+                muestras.append({"input": entrada, "output": accesor(np.asarray(valores, np.float32), tipo),
+                                 "interpolation": "LINEAR"})
+                chs.append({"sampler": len(muestras) - 1, "target": {"node": i + 1, "path": camino}})
+        anims.append({"name": f"Animacion{k}", "samplers": muestras, "channels": chs})
+
+    muestreo = {"magFilter": 9728, "minFilter": 9728} if pixelado else {"magFilter": 9729, "minFilter": 9987}
+    js = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": raices}], "nodes": nodos,
+          "meshes": [{"name": "Modelo", "primitives": primitivas}], "skins": [skin], "materials": materiales,
+          "textures": [{"source": i, "sampler": 0} for i in range(len(imagenes))], "samplers": [muestreo],
+          "images": imagenes, "accessors": accesores, "bufferViews": vistas,
+          "buffers": [{"byteLength": len(binario)}]}
+    if anims:
+        js["animations"] = anims
+    while len(binario) % 4:
+        binario.append(0)
+    j = json.dumps(js, separators=(",", ":")).encode()
+    j += b" " * (-len(j) % 4)
+    with open(ruta, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(j) + 8 + len(binario)))
+        f.write(struct.pack("<I4s", len(j), b"JSON") + j)
+        f.write(struct.pack("<I4s", len(binario), b"BIN\x00") + bytes(binario))
+
+
+def exportar(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=False, excluidas=(), formato="glb",
+             rig=None):
+    """Escribe solo carpeta/nombre.glb (o .fbx), con las texturas adentro. Devuelve los avisos.
+
+    rig: animaciones.Rig ya escalado; si viene, se exporta con esqueleto y animaciones.
+    """
+    import animaciones
     if excluidas:
         malla = malla.sin(set(excluidas))
-    if not malla.triangulos():
+    if not malla.triangulos() and rig is None:
         raise ValueError("No quedó ninguna pieza para exportar.")
     os.makedirs(carpeta, exist_ok=True)
-    gs = exportar_glb(malla, os.path.join(carpeta, str(nombre) + ".glb"), escala, z_arriba, pixelado)
+    ruta = os.path.join(carpeta, f"{nombre}.{formato}")
+    if rig is not None and formato == "glb":
+        exportar_glb_rig(rig, ruta, pixelado)
+        gs = [(f"Pieza{k + 1}", e[0], None, None) for k, e in enumerate(animaciones.esquinas(rig))]
+    elif formato == "fbx":
+        import fbx
+        rig = rig or rig_estatico(malla, escala, z_arriba)
+        fbx.escribir(rig, ruta, lambda im: _preparar_imagen(im, pixelado))
+        gs = [(f"Pieza{k + 1}", e[0], None, None) for k, e in enumerate(animaciones.esquinas(rig))]
+    else:
+        gs = exportar_glb(malla, ruta, escala, z_arriba, pixelado)
     avisos = list(dict.fromkeys(malla.avisos))
     for n, pos, _, _ in gs:
         if len(pos) > LIMITE_TRIANGULOS:

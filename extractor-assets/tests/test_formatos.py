@@ -209,6 +209,115 @@ def escribir(ruta, datos):
         f.write(datos if isinstance(datos, bytes) else datos.encode())
 
 
+class Animaciones(unittest.TestCase):
+    def test_molang(self):
+        import animaciones
+        self.assertAlmostEqual(animaciones.molang("math.sin(query.anim_time * 90) * 10", 1.0), 10.0)
+        self.assertAlmostEqual(animaciones.molang("q.anim_time > 0.5 ? 3 : -2", 1.0), 3.0)
+        self.assertEqual(animaciones.molang("variable.x + __import__('os')", 0), 0.0)
+        self.assertEqual(animaciones.molang("-(2+3)*2", 0), -10.0)
+
+    def test_criatura_animada_glb_y_fbx(self):
+        import json
+        import zipfile
+        geo = {"minecraft:geometry": [{"description": {"identifier": "geometry.bicho", "texture_width": 16,
+                                                       "texture_height": 16},
+               "bones": [{"name": "cuerpo", "pivot": [0, 0, 0], "cubes": [{"origin": [-2, 0, -2], "size": [4, 4, 4], "uv": [0, 0]}]},
+                         {"name": "brazo", "parent": "cuerpo", "pivot": [0, 4, 0],
+                          "cubes": [{"origin": [-1, 4, -1], "size": [2, 6, 2], "uv": [0, 0]}]}]}]}
+        anim = {"animations": {"animation.bicho.saludar": {"loop": True, "animation_length": 1.0, "bones": {
+            "brazo": {"rotation": {"0.0": [0, 0, 0], "1.0": [0, 0, 90]}}}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            jar = os.path.join(tmp, "m.jar")
+            with zipfile.ZipFile(jar, "w") as z:
+                z.writestr("assets/x/geo/bicho.geo.json", json.dumps(geo))
+                z.writestr("assets/x/animations/bicho.animation.json", json.dumps(anim))
+                z.writestr("assets/x/textures/entity/bicho.png", png((10, 200, 10, 255), 16))
+            mod = contenido.Mod(jar)
+            item = next(i for i in mod.items if i.tipo == "geo")
+            self.assertIn("Animación", [r for r, _, _ in mod.componentes(item)])
+            rig = mod.rig(item, mod.malla(item))
+            _, tiempos, canales = rig.animaciones[0]
+            self.assertEqual(len(tiempos), 25)
+            np.testing.assert_allclose(np.degrees(canales[1]["r"][-1]), [0, 0, 90], atol=1e-6)
+            dest = os.path.join(tmp, "salida")
+            mod.exportar(item, dest, formato="glb")
+            mod.exportar(item, dest, formato="fbx")
+            mod.cerrar()
+            carpeta = os.path.join(dest, "modelos")
+            self.assertEqual(sorted(os.listdir(carpeta)), ["1.glb", "2.fbx"])
+            for f in ("1.glb", "2.fbx"):
+                with open(os.path.join(carpeta, f), "rb") as fh:
+                    crudo = fh.read()
+                for palabra in (b"bicho", b"brazo", b"cuerpo", b"saludar"):
+                    self.assertNotIn(palabra, crudo)
+            with open(os.path.join(carpeta, "1.glb"), "rb") as fh:
+                crudo = fh.read()
+            js = json.loads(crudo[20:20 + struct.unpack_from("<I", crudo, 12)[0]])
+            self.assertEqual(len(js["skins"][0]["joints"]), 2)
+            self.assertEqual(js["animations"][0]["name"], "Animacion1")
+            with open(os.path.join(carpeta, "2.fbx"), "rb") as fh:
+                m = formatos.leer_malla(fh.read())
+            self.assertEqual(m.triangulos(), 24)
+
+
+X_ANIMADO = """xof 0303txt 0032
+AnimTicksPerSecond { 100; }
+Frame Raiz {
+ FrameTransformMatrix { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1;; }
+ Frame Brazo {
+  FrameTransformMatrix { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,1,0,1;; }
+ }
+ Mesh Cuerpo {
+  3; 0;0;0;, 0;1;0;, 1;1;0;;
+  1; 3;0,1,2;;
+  MeshTextureCoords { 3; 0;0;, 0;1;, 1;1;; }
+  SkinWeights { "Brazo"; 2; 1,2; 1.0,0.5; 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1,0,1;; }
+  SkinWeights { "Raiz"; 2; 0,2; 1.0,0.5; 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1;; }
+ }
+}
+AnimationSet Saludo {
+ Animation { { Brazo } AnimationKey { 2; 2; 0;3;0,1,0;;, 100;3;2,1,0;;; } }
+}
+"""
+
+
+class AnimacionesZomboid(unittest.TestCase):
+    def test_x_con_piel_y_animacion(self):
+        import animaciones
+        import esqueletos
+        rig = esqueletos.rig_de(X_ANIMADO.encode())
+        self.assertEqual([h.nombre for h in rig.huesos], ["Raiz", "Brazo"])
+        self.assertEqual(len(rig.piel), 1)
+        self.assertEqual(rig.animaciones[0][0], "Saludo")
+        self.assertEqual(len(rig.animaciones[0][1]), 25)
+        pos, _, _, j, w = rig.piel[0]
+        # el vértice 2 se reparte mitad y mitad entre los dos huesos
+        k = [tuple(np.round(p, 4)) for p in pos.reshape(-1, 3)].index((1.0, 1.0, 0.0))
+        self.assertAlmostEqual(float(w.reshape(-1, 4)[k].max()), 0.5)
+        mundo = animaciones.pose(rig, 0, 24)
+        np.testing.assert_allclose(mundo[1][:3, 3], [2, 1, 0], atol=1e-6)
+
+    def test_mod_con_anims(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = os.path.join(tmp, "M", "media", "anims_X")
+            os.makedirs(r)
+            escribir(os.path.join(r, "Saludo.x"), X_ANIMADO)
+            mod = contenido.Mod(os.path.join(tmp, "M"))
+            items = [i for i in mod.items if i.tipo == "pzanim"]
+            self.assertEqual(len(items), 1)
+            self.assertFalse([i for i in mod.items if i.nombre.startswith("[malla 3D]")])
+            dest = os.path.join(tmp, "salida")
+            for f in ("glb", "fbx"):
+                mod.exportar(items[0], dest, formato=f)
+            mod.cerrar()
+            for f in ("1.glb", "2.fbx"):
+                with open(os.path.join(dest, "modelos", f), "rb") as fh:
+                    crudo = fh.read()
+                for palabra in (b"Saludo", b"Brazo", b"Raiz", b"Cuerpo"):
+                    self.assertNotIn(palabra, crudo)
+
+
 class Zomboid(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -266,6 +375,17 @@ class Zomboid(unittest.TestCase):
         self.assertEqual(next(iter(m.texturas.values())).getpixel((0, 0)), (255, 0, 0, 255))
         roles = {r for r, _, _ in self.mod.componentes(item)}
         self.assertTrue({"Definición", "Malla", "Textura", "Usado por", "Ícono"} <= roles)
+
+    def test_fbx_estatico(self):
+        with tempfile.TemporaryDirectory() as dest:
+            self.mod.exportar(self.obj["Saco"], dest, formato="fbx")
+            with open(os.path.join(dest, "modelos", "1.fbx"), "rb") as f:
+                crudo = f.read()
+            self.assertNotIn(b"Saco", crudo)
+            m = formatos.leer_malla(crudo)
+            self.assertEqual(m.triangulos(), 2)
+            im = next(v for v in m.texturas.values() if v is not None)
+            self.assertEqual(im.getpixel((0, 0)), (255, 0, 0, 255))
 
     def test_exportar_con_originales(self):
         with tempfile.TemporaryDirectory() as dest:

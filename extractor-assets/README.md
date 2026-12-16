@@ -21,6 +21,22 @@ Abre mods de Minecraft y Project Zomboid, lista todo lo que traen y exporta mode
 El programa busca solo el juego base de Project Zomboid instalado por Steam, porque muchos mods
 usan mallas o texturas del juego. Si no lo encuentra, usá **Juego base de Zomboid**.
 
+## Animaciones
+
+- **Minecraft**: criaturas GeckoLib/Bedrock (`.geo.json` + `.animation.json`) y modelos de Blockbench
+  (`.bbmodel`) con animaciones adentro. Las animaciones escritas en código Java no se pueden extraer.
+- **Project Zomboid**: archivos de `media/anims_X` (`.x` y `.fbx`) y modelos con esqueleto y animaciones,
+  incluidas las pieles con varios huesos por vértice.
+- En la ventana se elige la animación y se reproduce con **▶ Reproducir**.
+- Al exportar salen con esqueleto (armature) y todas sus animaciones, en GLB o FBX.
+  Blender las importa como Armature con una acción por animación, listas para pasarlas a otro esqueleto.
+- Los nombres van numerados: `Hueso1`, `Animacion1`, `Material1`, `Textura1`.
+
+## Formatos de salida
+
+- **GLB** (por defecto): el que mejor importa Roblox Studio.
+- **FBX** (binario 7.4): para Blender, Unity, Unreal y otros. Texturas incrustadas.
+
 ## Qué lee
 
 - **Project Zomboid**: FBX binario, DirectX `.x` (texto, binario y comprimido), OBJ+MTL, glTF/GLB.
@@ -38,7 +54,6 @@ usan mallas o texturas del juego. Si no lo encuentra, usá **Juego base de Zombo
 
 ## Límites
 
-- Las animaciones y los esqueletos no se convierten: los modelos salen quietos, en su pose base.
 - FBX en texto (ASCII) no se lee; el original se extrae igual.
 - Modelos Java con bucles o condiciones, o de versiones 1.16 y anteriores, no se reconstruyen.
 - Los `.jar` metidos dentro de otro `.jar` no se abren solos.

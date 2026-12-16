@@ -393,7 +393,8 @@ class Zomboid:
                 r += self._viewpoint(clave, usadas)
 
         for clave in sorted(self.f.archivos):
-            if os.path.splitext(clave)[1] in EXT_MALLA and clave not in usadas:
+            if os.path.splitext(clave)[1] in EXT_MALLA and clave not in usadas \
+                    and not re.search(r"(^|/)media/anims(_x)?/", clave):
                 rel = _relativa(clave, ("models_x", "models"))
                 if rel is not None and self.mallas.get(normalizar(rel)) not in (clave, None):
                     continue  # copia de otra versión (41/42)
