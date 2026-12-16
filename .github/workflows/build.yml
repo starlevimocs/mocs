@@ -16,6 +16,8 @@ on:
       - '.github/workflows/starcombat.yml'
       - 'starnpcs/**'
       - '.github/workflows/starnpcs.yml'
+      - 'extractor-assets/**'
+      - '.github/workflows/extractor-assets.yml'
   workflow_dispatch:
 
 permissions:

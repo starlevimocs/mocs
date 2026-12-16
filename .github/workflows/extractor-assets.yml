@@ -1,0 +1,57 @@
+name: Compilar Extractor de assets
+
+on:
+  push:
+    branches: [main, claude/extractor-assets]
+    paths:
+      - 'extractor-assets/**'
+      - '.github/workflows/extractor-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: extractor-assets
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install pillow pyinstaller
+
+      - name: Pruebas
+        run: python -m unittest discover -s tests -v
+
+      - name: Crear el .exe
+        run: pyinstaller --onefile --windowed --name ExtractorAssets extractor.pyw
+
+      - name: Probar que el .exe abre y exporta
+        shell: pwsh
+        run: |
+          $res = Join-Path $env:RUNNER_TEMP "auto.txt"
+          $p = Start-Process -FilePath dist\ExtractorAssets.exe -ArgumentList "--autoprueba",$res -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "El .exe no respondio" }
+          if ((Get-Content $res) -ne "ok") { throw "La autoprueba fallo" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExtractorAssets
+          path: extractor-assets/dist/ExtractorAssets.exe
+          if-no-files-found: error
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: extractor-assets
+          target_commitish: ${{ github.sha }}
+          name: Extractor de assets
+          files: extractor-assets/dist/ExtractorAssets.exe
+          prerelease: true
+          make_latest: 'false'
