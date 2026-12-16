@@ -169,6 +169,15 @@ class Formatos(unittest.TestCase):
         self.assertEqual(im.getpixel((0, 0)), (0, 200, 0, 255))
         self.assertEqual(list(m2.piezas()), ["Pieza1"])
 
+    def test_transparentes_sin_negro(self):
+        a = np.zeros((16, 16, 4), np.uint8)
+        a[4:8, 4:8] = (30, 200, 40, 255)
+        im = exportar.rellenar_transparentes(Image.fromarray(a, "RGBA"))
+        r = np.asarray(im)
+        np.testing.assert_array_equal(r[..., 3], a[..., 3])
+        self.assertTrue((r[..., 1] == 200).all())
+        np.testing.assert_array_equal(r[4:8, 4:8], a[4:8, 4:8])
+
     def test_normales_suaves_en_curvas(self):
         a = np.radians(np.arange(0, 360, 20))
         anillo = np.stack([np.cos(a), np.zeros_like(a), np.sin(a)], 1)

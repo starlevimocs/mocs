@@ -14,6 +14,9 @@ Abre mods de Minecraft y Project Zomboid, lista todo lo que traen y exporta mode
    - Numerados (`1.glb`, `2.glb`...), sin nombres del mod, con las texturas adentro y cada pieza como un MeshPart.
      Si la carpeta ya tiene modelos numerados, sigue desde el último.
 5. En Roblox Studio: *File > Import 3D* y elegí el `.glb`.
+6. Hojas, rejas, vidrios y otras partes transparentes: tocá **Copiar script de transparencia para Roblox**,
+   seleccioná los modelos en Studio, abrí *View > Command Bar*, pegá y apretá Enter.
+   Roblox no activa la transparencia solo al importar.
 
 El programa busca solo el juego base de Project Zomboid instalado por Steam, porque muchos mods
 usan mallas o texturas del juego. Si no lo encuentra, usá **Juego base de Zomboid**.

@@ -14,6 +14,14 @@ import zomboid
 
 MARCA_SI, MARCA_NO = "☑", "☐"
 
+# Se pega en la barra de comandos de Roblox Studio con los modelos seleccionados.
+SCRIPT_ROBLOX = (
+    'for _,m in ipairs(game.Selection:Get()) do for _,p in ipairs({m, unpack(m:GetDescendants())}) do '
+    'if p:IsA("SurfaceAppearance") then p.AlphaMode = Enum.AlphaMode.Transparency '
+    'elseif p:IsA("MeshPart") and p.TextureID ~= "" and not p:FindFirstChildOfClass("SurfaceAppearance") then '
+    'local s = Instance.new("SurfaceAppearance") s.ColorMap = p.TextureID '
+    's.AlphaMode = Enum.AlphaMode.Transparency s.Parent = p end end end')
+
 
 class App:
     def __init__(self, raiz):
@@ -59,6 +67,8 @@ class App:
         self.escala_pz = tk.StringVar(value="3.57")
         ttk.Entry(abajo, textvariable=self.escala_pz, width=5).pack(side="left", padx=4)
         ttk.Button(abajo, text="Exportar seleccionados", command=self.exportar).pack(side="right")
+        ttk.Button(abajo, text="Copiar script de transparencia para Roblox",
+                   command=self.copiar_script).pack(side="right", padx=8)
 
         cuerpo = ttk.PanedWindow(raiz, orient="horizontal")
         cuerpo.pack(fill="both", expand=True, padx=8)
@@ -441,6 +451,14 @@ class App:
         c.create_text(w / 2, h / 2, text="Vista previa", fill="#888")
 
     # ================================================== exportar
+    def copiar_script(self):
+        self.raiz.clipboard_clear()
+        self.raiz.clipboard_append(SCRIPT_ROBLOX)
+        messagebox.showinfo("Script copiado", "Para que las hojas y otras partes transparentes se vean bien:\n\n"
+                            "1. En Roblox Studio, seleccioná los modelos importados.\n"
+                            "2. Abrí View > Command Bar.\n"
+                            "3. Pegá el script (Ctrl+V) y apretá Enter.")
+
     def escalas(self):
         try:
             mc = float(self.escala_mc.get().replace(",", "."))

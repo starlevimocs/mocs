@@ -20,6 +20,36 @@ def _gris():
     return Image.new("RGBA", (4, 4), (170, 170, 170, 255))
 
 
+def rellenar_transparentes(im, pasos=24):
+    """Pinta las zonas transparentes con el color de los píxeles visibles cercanos.
+
+    La transparencia no cambia. Sirve porque Roblox, si no usa el canal alfa,
+    muestra el color guardado ahí (casi siempre negro) y se ve un fondo oscuro.
+    """
+    a = np.asarray(im.convert("RGBA"), dtype=np.float32)
+    visible = a[..., 3] >= 128
+    if visible.all() or not visible.any():
+        return im
+    rgb = a[..., :3] * visible[..., None]
+    peso = visible.astype(np.float32)
+    lleno = visible.copy()
+    for _ in range(pasos):
+        if lleno.all():
+            break
+        suma = np.zeros_like(rgb)
+        cuenta = np.zeros_like(peso)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            suma += np.roll(rgb * peso[..., None], (dy, dx), (0, 1))
+            cuenta += np.roll(peso, (dy, dx), (0, 1))
+        nuevos = ~lleno & (cuenta > 0)
+        rgb[nuevos] = suma[nuevos] / cuenta[nuevos, None]
+        peso = np.where(nuevos, 1.0, peso)
+        lleno |= nuevos
+    rgb[~lleno] = a[visible][:, :3].mean(0)
+    salida = np.concatenate([np.where(visible[..., None], a[..., :3], rgb), a[..., 3:]], axis=-1)
+    return Image.fromarray(np.clip(salida, 0, 255).astype(np.uint8), "RGBA")
+
+
 def _preparar_imagen(im, pixelado):
     im = (im or _gris()).convert("RGBA")
     lado = max(im.size)
@@ -29,7 +59,7 @@ def _preparar_imagen(im, pixelado):
     elif pixelado and lado < 256:
         f = max(1, 256 // lado)
         im = im.resize((im.width * f, im.height * f), Image.NEAREST)
-    return im
+    return rellenar_transparentes(im)
 
 
 def grupos(malla, escala=1.0, z_arriba=False):
