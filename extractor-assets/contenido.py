@@ -265,17 +265,13 @@ class Mod:
             if excluidas is None:
                 excluidas = self.ocultas_iniciales(item, m)
             nombre = self.nombre_limpio(item)
-            carpeta = os.path.join(destino, "modelos", nombre)
             if item.tipo == "pz":
                 escala = studs_metro * item.extra["objeto"].escala
             else:
                 escala = studs_bloque
             z = self.z_arriba(item) != bool(girar)
-            avisos, _ = exportar.exportar(m, carpeta, nombre, escala, z, pixelado=item.tipo != "pz",
-                                                excluidas=excluidas)
-            for _, _, ref in self.componentes(item, textura):
-                if ref:
-                    self._copiar_original(ref, os.path.join(carpeta, "originales"))
+            avisos = exportar.exportar(m, os.path.join(destino, "modelos"), nombre, escala, z,
+                                       pixelado=item.tipo != "pz", excluidas=excluidas)
             return [f"{nombre}: {a}" for a in avisos]
         if item.tipo == "sprite":
             ruta = ruta_segura(destino, f"sprites/{item.nombre}.png")
@@ -285,23 +281,6 @@ class Mod:
         with open(ruta, "wb") as f:
             f.write(self.datos(item))
         return []
-
-    def _copiar_original(self, ref, carpeta):
-        try:
-            if ref in self.f.archivos:
-                datos, nombre = self.f.leer(ref), self.f.real(ref).rsplit("/", 1)[-1]
-            elif os.path.isfile(ref):
-                with open(ref, "rb") as fh:
-                    datos = fh.read()
-                nombre = os.path.basename(ref)
-            else:
-                return
-        except OSError:
-            return
-        os.makedirs(carpeta, exist_ok=True)
-        with open(ruta_segura(carpeta, nombre), "wb") as f:
-            f.write(datos)
-
 
 RESERVADOS = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}
 

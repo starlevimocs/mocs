@@ -101,9 +101,9 @@ class Prueba(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "a", "fuera.txt")))
         self.assertTrue(os.path.exists(os.path.join(destino, "originales", "fuera.txt")))
         self.assertTrue(os.path.exists(os.path.join(destino, "originales", "assets", "m", "sounds", "grr.ogg")))
-        with open(os.path.join(destino, "modelos", "m_geo_zombie_geo_json", "m_geo_zombie_geo_json.obj")) as f:
-            obj = f.read()
-        self.assertIn("o cabeza", obj)
+        import formatos
+        with open(os.path.join(destino, "modelos", "m_geo_zombie_geo_json.glb"), "rb") as f:
+            self.assertIn("cabeza", formatos.leer_malla(f.read()).piezas())
 
     def test_blockbench_del_repo(self):
         ruta = os.path.join(AQUI, "..", "..", "starnpcs", "src", "main", "resources")

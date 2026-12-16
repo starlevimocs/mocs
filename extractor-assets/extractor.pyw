@@ -464,6 +464,9 @@ class App:
             return
         self._guardar(self.mod.items, todo=True)
 
+    def _no_modelo(self, item):
+        return not self.mod.es_3d(item) and item.clave.endswith(zomboid.EXT_MALLA)
+
     def _guardar(self, items, todo=False):
         esc = self.escalas()
         if not esc:
@@ -473,6 +476,7 @@ class App:
             return
         hechos, errores = 0, []
         self.raiz.config(cursor="watch")
+        items = [i for i in items if not self._no_modelo(i)]
         for n, item in enumerate(items):
             if n % 10 == 0:
                 self.estado.set(f"Extrayendo {n + 1} de {len(items)}...")
@@ -488,8 +492,9 @@ class App:
             for i in self.mod.items:
                 if i.clave and i.tipo == "archivo":
                     copiados.add(i.clave)
+            fuentes_3d = {i.clave for i in self.mod.items if self.mod.es_3d(i) and i.clave}
             for clave in self.mod.f.archivos:
-                if clave in copiados:
+                if clave in copiados or clave in fuentes_3d or clave.endswith(zomboid.EXT_MALLA):
                     continue
                 try:
                     ruta = contenido.ruta_segura(destino, "originales/" + self.mod.f.real(clave))
@@ -540,7 +545,8 @@ def autoprueba(ruta_salida):
         app.mod.exportar(modelo, tmp)
     raiz.destroy()
     app.mod.cerrar()
-    ok = ok and sum(f.endswith(".glb") for _, _, fs in os.walk(tmp) for f in fs) == 2
+    salida = [f for _, _, fs in os.walk(tmp) for f in fs if f != "p.jar"]
+    ok = ok and len(salida) == 2 and all(f.endswith(".glb") for f in salida)
     shutil.rmtree(tmp, ignore_errors=True)
     with open(ruta_salida, "w") as f:
         f.write("ok" if ok else "fallo")

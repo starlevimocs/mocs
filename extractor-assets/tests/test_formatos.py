@@ -158,16 +158,16 @@ class Formatos(unittest.TestCase):
         m = formatos.leer_malla(fbx_cuadrado(), "a.fbx")
         m.texturas["Pintura"] = Image.new("RGBA", (4, 4), (0, 200, 0, 255))
         with tempfile.TemporaryDirectory() as tmp:
-            avisos, informe = exportar.exportar(m, tmp, "cuadrado", escala=2.0)
+            exportar.exportar(m, tmp, "cuadrado", escala=2.0)
+            self.assertEqual(os.listdir(tmp), ["cuadrado.glb"])
             with open(os.path.join(tmp, "cuadrado.glb"), "rb") as f:
                 m2 = formatos.leer_malla(f.read())
-            self.assertTrue(os.path.exists(os.path.join(tmp, "cuadrado.obj")))
         self.assertEqual(m2.triangulos(), 2)
         lo, hi = m2.caja()
         np.testing.assert_allclose(hi - lo, [4, 4, 0], atol=1e-5)
         im = next(iter(m2.texturas.values()))
         self.assertEqual(im.getpixel((0, 0)), (0, 200, 0, 255))
-        self.assertIn("Tapa", informe[3])
+        self.assertEqual(list(m2.piezas()), ["Tapa"])
 
     def test_normales_suaves_en_curvas(self):
         a = np.radians(np.arange(0, 360, 20))
@@ -261,13 +261,10 @@ class Zomboid(unittest.TestCase):
     def test_exportar_con_originales(self):
         with tempfile.TemporaryDirectory() as dest:
             self.mod.exportar(self.obj["Auto"], dest)
-            carpeta = os.path.join(dest, "modelos", "Auto")
-            archivos = set(os.listdir(carpeta))
-            self.assertTrue({"Auto.glb", "Auto.obj", "originales"} <= archivos)
-            self.assertNotIn("info.txt", archivos)
+            carpeta = os.path.join(dest, "modelos")
+            self.assertEqual(os.listdir(carpeta), ["Auto.glb"])
             with open(os.path.join(carpeta, "Auto.glb"), "rb") as f:
                 self.assertNotIn(b"generator", f.read())
-            self.assertIn("Auto.obj", os.listdir(os.path.join(carpeta, "originales")))
             with open(os.path.join(carpeta, "Auto.glb"), "rb") as f:
                 m = formatos.leer_malla(f.read())
             self.assertEqual(set(m.piezas()), {"Body", "Rotor0"})

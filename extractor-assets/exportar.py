@@ -186,27 +186,18 @@ def exportar_obj(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=Fa
 
 
 def exportar(malla, carpeta, nombre, escala=1.0, z_arriba=False, pixelado=False, excluidas=()):
-    """Escribe nombre.glb y nombre.obj (+mtl, png). Devuelve (avisos, informe)."""
+    """Escribe solo carpeta/nombre.glb, con las texturas adentro. Devuelve los avisos."""
     if excluidas:
         malla = malla.sin(set(excluidas))
     if not malla.triangulos():
         raise ValueError("No quedó ninguna pieza para exportar.")
     os.makedirs(carpeta, exist_ok=True)
-    nombre = nombre_seguro(nombre)
-    gs = exportar_glb(malla, os.path.join(carpeta, nombre + ".glb"), escala, z_arriba, pixelado)
-    exportar_obj(malla, carpeta, nombre, escala, z_arriba, pixelado)
+    gs = exportar_glb(malla, os.path.join(carpeta, nombre_seguro(nombre) + ".glb"), escala, z_arriba, pixelado)
     avisos = list(dict.fromkeys(malla.avisos))
-    pts = np.concatenate([g[1].reshape(-1, 3) for g in gs])
-    tam = pts.max(0) - pts.min(0)
-    informe = [f"Tamaño en Roblox: {tam[0]:.2f} x {tam[1]:.2f} x {tam[2]:.2f} studs", "", "Piezas (MeshParts):"]
-    for n, pos, _, tex in gs:
-        informe.append(f"  {n}: {len(pos)} triángulos, textura {tex}")
+    for n, pos, _, _ in gs:
         if len(pos) > LIMITE_TRIANGULOS:
             avisos.append(f"{n} tiene {len(pos)} triángulos; Roblox admite {LIMITE_TRIANGULOS} por malla "
                           "y la va a simplificar.")
-    grandes = [k for k, im in malla.texturas.items() if im is not None and max(im.size) > LADO_MAX_ROBLOX]
-    if grandes:
-        avisos.append(f"Texturas achicadas a {LADO_MAX_ROBLOX}px (el máximo de Roblox).")
     if any(im is None for im in malla.texturas.values()):
         avisos.append("Alguna pieza salió sin textura (gris).")
-    return avisos, informe
+    return avisos
